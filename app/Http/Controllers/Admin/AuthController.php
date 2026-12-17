@@ -24,7 +24,14 @@ class AuthController extends Controller
         if (Auth::guard('web')->attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('admin.dashboard'));
+            $user = Auth::guard('web')->user();
+            if ($user && count($user->accessibleModules()) > 1) {
+                return redirect()->intended(route('admin.portal'));
+            }
+
+            $firstModule = $user?->accessibleModules()[0]['url'] ?? route('admin.dashboard');
+
+            return redirect()->intended($firstModule);
         }
 
         return back()

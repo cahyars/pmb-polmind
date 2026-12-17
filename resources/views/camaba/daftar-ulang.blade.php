@@ -95,6 +95,11 @@
             'done' => $isFullyPaid || in_array($reRegistrationStatus, ['daftar_ulang_valid', 'valid']),
         ],
         [
+            'title' => 'Berkas Lengkap',
+            'desc' => 'Semua berkas wajib sudah diunggah dan diterima panitia.',
+            'done' => $applicant->document_status === 'valid' || in_array($reRegistrationStatus, ['daftar_ulang_valid', 'valid']),
+        ],
+        [
             'title' => 'Siap Sinkron SIAKAD',
             'desc' => 'Data camaba siap disinkronkan ke SIAKAD.',
             'done' => in_array($applicant->sync_status, ['siap_sinkron', 'proses_sinkron', 'sudah_sinkron']),
@@ -146,6 +151,21 @@
             </a>
         </div>
     @else
+
+        @if($applicant->document_status !== 'valid' && ! in_array($reRegistrationStatus, ['daftar_ulang_valid', 'valid'], true))
+            <div class="flex flex-col gap-4 rounded-3xl border border-yellow-200 bg-yellow-50 p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-lg font-black text-yellow-800">Lengkapi berkas untuk menyelesaikan daftar ulang</h2>
+                    <p class="mt-1 text-sm leading-6 text-yellow-800">
+                        Pembayaran tetap bisa dilakukan sekarang. Daftar ulang dinyatakan selesai setelah semua berkas wajib diunggah dan diterima panitia.
+                    </p>
+                </div>
+                <a href="{{ route('camaba.documents.index') }}"
+                   class="inline-flex shrink-0 justify-center rounded-xl bg-polmind-blue px-5 py-3 text-sm font-bold text-white transition hover:bg-polmind-blue-dark">
+                    Upload Berkas
+                </a>
+            </div>
+        @endif
 
         {{-- Summary Cards --}}
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">

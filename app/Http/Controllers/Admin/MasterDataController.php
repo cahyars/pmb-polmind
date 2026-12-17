@@ -41,11 +41,15 @@ class MasterDataController extends Controller
 
     public function index()
     {
+        session(['active_admin_module' => 'admin']);
+
         return redirect()->route('admin.master-data.show', array_key_first(self::SECTIONS));
     }
 
     public function show(Request $request, string $section)
     {
+        session(['active_admin_module' => 'admin']);
+
         $activePmbYear = PmbYear::where('is_active', true)->first();
 
         $data = match ($section) {

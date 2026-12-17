@@ -242,6 +242,10 @@ class ReRegistrationController extends Controller
                 number_format($summary['remaining_amount'], 0, ',', '.');
         }
 
+        if ($reRegistration->status !== 'valid' && $reRegistration->applicant?->document_status !== 'valid') {
+            return 'Daftar ulang belum bisa divalidasi karena berkas wajib camaba belum lengkap atau belum diverifikasi.';
+        }
+
         return null;
     }
 

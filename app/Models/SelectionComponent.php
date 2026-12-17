@@ -29,6 +29,14 @@ class SelectionComponent extends Model
         'is_active' => 'boolean',
     ];
 
+    /**
+     * Komponen yang hasilnya teks dari PIC (MCU: Fit / Fit with notes / Unfit), bukan nilai angka.
+     */
+    public function isTextResult(): bool
+    {
+        return strtoupper((string) $this->code) === 'MCU';
+    }
+
     public function schedules()
     {
         return $this->hasMany(SelectionSchedule::class);

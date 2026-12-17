@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToSelectionBatch;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,12 +12,13 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SelectionGroup extends Model
 {
-    use LogsActivity;
+    use BelongsToSelectionBatch, LogsActivity;
 
     protected string $activityLabel = 'Kelompok tes';
 
     protected $fillable = [
         'admission_wave_id',
+        'selection_batch_id',
         'name',
         'is_partner',
         'sort_order',

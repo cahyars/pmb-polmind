@@ -103,12 +103,15 @@
             {{-- Jadwal Seleksi (diatur admin di Master Data > Jadwal Seleksi) --}}
             @php
                 $wave = $applicant->admissionWave;
-                $schedules = $wave?->selectionSchedules ?? collect();
+                $batch = $applicant->testBatch();
+                $hasBatches = ($wave?->selectionBatches->count() ?? 0) > 1;
+                $schedules = $batch?->schedules ?? collect();
+                [$announcement, $reRegStart, $reRegEnd] = [$batch?->announcementDate(), $batch?->reRegistrationStart(), $batch?->reRegistrationEnd()];
             @endphp
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-start">
                     <div>
-                        <h2 class="text-xl font-black text-polmind-blue">Jadwal Seleksi {{ $wave?->name }}</h2>
+                        <h2 class="text-xl font-black text-polmind-blue">Jadwal Seleksi {{ $wave?->name }}{{ $hasBatches && $batch ? ' · ' . $batch->name : '' }}</h2>
                         <p class="mt-2 text-sm leading-6 text-slate-600">
                             Ikuti setiap tes sesuai jadwal. Perubahan jadwal akan diinformasikan oleh panitia PMB.
                         </p>
@@ -128,7 +131,7 @@
                 </div>
 
                 @if($schedules->isEmpty())
-                    <p class="mt-6 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">Jadwal tes untuk gelombang Anda belum diumumkan.</p>
+                    <p class="mt-6 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">{{ $batch ? 'Jadwal tes Anda belum diumumkan.' : 'Anda belum dijadwalkan tes. Tes gelombang ini dibagi menjadi beberapa batch; jadwal Anda akan tampil di sini setelah ditentukan panitia.' }}</p>
                 @else
                     <ul class="mt-6 space-y-3">
                         @foreach($schedules as $schedule)
@@ -152,19 +155,19 @@
                     </ul>
                 @endif
 
-                @if($wave?->announcement_date || $wave?->re_registration_start_date)
+                @if($announcement || $reRegStart)
                     <dl class="mt-4 grid gap-3 sm:grid-cols-2">
-                        @if($wave->announcement_date)
+                        @if($announcement)
                             <div class="rounded-2xl bg-slate-50 p-4">
                                 <dt class="text-xs font-bold text-slate-500">Pengumuman Hasil</dt>
-                                <dd class="mt-1 font-black text-slate-900">{{ $wave->announcement_date->translatedFormat('d/m/Y') }}</dd>
+                                <dd class="mt-1 font-black text-slate-900">{{ $announcement->translatedFormat('d/m/Y') }}</dd>
                             </div>
                         @endif
-                        @if($wave->re_registration_start_date)
+                        @if($reRegStart)
                             <div class="rounded-2xl bg-slate-50 p-4">
                                 <dt class="text-xs font-bold text-slate-500">Daftar Ulang</dt>
                                 <dd class="mt-1 font-black text-slate-900">
-                                    {{ \App\Models\AdmissionWave::formatDateRange($wave->re_registration_start_date, $wave->re_registration_end_date) }}
+                                    {{ \App\Models\AdmissionWave::formatDateRange($reRegStart, $reRegEnd) }}
                                 </dd>
                             </div>
                         @endif

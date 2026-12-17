@@ -7,6 +7,7 @@ use App\Models\Applicant;
 use App\Models\ApplicantDocument;
 use App\Models\DocumentType;
 use App\Models\StudyProgram;
+use App\Services\InvoiceStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -262,5 +263,7 @@ class DocumentVerificationController extends Controller
         $applicant->update([
             'document_status' => $status,
         ]);
+
+        InvoiceStatus::completeAfterDocuments($applicant, $this->actorName());
     }
 }

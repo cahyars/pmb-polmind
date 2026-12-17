@@ -63,8 +63,8 @@ class SelectionGroupTest extends TestCase
         }
         $this->travelBack();
 
-        SelectionNumber::assignMissing($this->wave);
-        SelectionNumber::assignMissing($this->wave, partner: true);
+        SelectionNumber::assignMissing($this->wave->firstBatch());
+        SelectionNumber::assignMissing($this->wave->firstBatch(), partner: true);
 
         return array_map(fn (Applicant $applicant) => $applicant->fresh(), $applicants);
     }
@@ -131,7 +131,7 @@ class SelectionGroupTest extends TestCase
         $late = $this->registerApplicant(['email' => 'late@example.com', 'full_name' => 'Peserta Susulan']);
         $this->travelBack();
         $late->update(['payment_status' => 'valid']);
-        SelectionNumber::assignMissing($this->wave);
+        SelectionNumber::assignMissing($this->wave->firstBatch());
 
         $this->actingAs($chair, 'web')->post(route('admin.spmb.groups.distribute', $this->wave), ['mode' => 'belum']);
         $this->assertSame('Kelompok 3', $late->fresh()->selectionGroup->name);
@@ -146,14 +146,14 @@ class SelectionGroupTest extends TestCase
 
         $this->actingAs($chair, 'web')->delete(route('admin.spmb.groups.destroy', $group3))->assertSessionHas('success');
         $this->assertNull($participants[0]->fresh()->selection_group_id);
-        $this->assertSame(3, SelectionGroups::participants($this->wave)->whereNull('selection_group_id')->count());
+        $this->assertSame(3, SelectionGroups::participants($this->wave->firstBatch())->whereNull('selection_group_id')->count());
     }
 
     public function test_attendance_lists_group_sheet_and_blank_cards(): void
     {
         $this->registerParticipants();
-        SelectionGroups::createDefaults($this->wave);
-        SelectionGroups::distribute($this->wave, true);
+        SelectionGroups::createDefaults($this->wave->firstBatch());
+        SelectionGroups::distribute($this->wave->firstBatch(), true);
         $chair = User::factory()->selectionChair()->create();
 
         $this->actingAs($chair, 'web')

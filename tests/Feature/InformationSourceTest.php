@@ -110,7 +110,7 @@ class InformationSourceTest extends TestCase
 
         $this->assertSame(2, SourceReport::build(new ReportFilter(['source' => 'Instagram']))['total']);
 
-        $admin = User::factory()->operator()->create();
+        $admin = User::factory()->operator()->create(['email' => 'operator.source.test@polmind.ac.id']);
 
         $this->actingAs($admin, 'web')
             ->get('/admin/reports/sumber-informasi')

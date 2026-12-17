@@ -36,7 +36,7 @@ class HomeController extends Controller
             'currentWave' => $currentWave,
             'nextWave' => $nextWave,
             'waves' => $pmbYear
-                ? AdmissionWave::with('selectionSchedules')
+                ? AdmissionWave::with(['selectionSchedules', 'selectionBatches'])
                     ->where('pmb_year_id', $pmbYear->id)
                     ->orderBy('start_date')
                     ->orderBy('id')

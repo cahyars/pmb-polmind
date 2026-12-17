@@ -1,4 +1,4 @@
-{{-- Pilihan gelombang dan pesan untuk halaman Seleksi (SPMB); gelombang dipilih lewat ?gelombang=. --}}
+{{-- Pilihan gelombang dan pesan untuk halaman Seleksi (SPMB); gelombang dan batch tes dipilih lewat ?gelombang= dan ?batch=. --}}
 @php
     $waveStatus = [
         'open' => ['Dibuka', 'bg-green-100 text-green-700'],
@@ -18,6 +18,19 @@
                {{ $selectedWave?->is($wave) ? 'border-polmind-blue bg-blue-50 font-semibold text-polmind-blue ring-2 ring-blue-100' : 'border-slate-200 bg-white font-medium text-slate-600 hover:border-slate-300' }}">
                 {{ $wave->name }}
                 <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold {{ $statusClasses }}">{{ $statusLabel }}</span>
+            </a>
+        @endforeach
+    </div>
+@endif
+
+@if($batches->count() > 1)
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Pilih batch tes">
+        @foreach($batches as $batch)
+            <a href="{{ route(request()->route()->getName(), ['gelombang' => $selectedWave->id, 'batch' => $batch->id]) }}"
+               role="tab"
+               aria-selected="{{ $selectedBatch?->is($batch) ? 'true' : 'false' }}"
+               class="rounded-full border px-4 py-1.5 text-sm transition {{ $selectedBatch?->is($batch) ? 'border-polmind-blue bg-polmind-blue font-semibold text-white' : 'border-slate-200 bg-white font-medium text-slate-600 hover:border-slate-300' }}">
+                {{ $batch->name }}
             </a>
         @endforeach
     </div>

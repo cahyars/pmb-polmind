@@ -12,12 +12,12 @@
 @if($selectedWave)
     @php
         $waveDigit = \App\Services\RegistrationNumber::waveDigit($selectedWave);
-        $canOpenApplicant = ! auth('web')->user()?->isSelectionChair();
+        $canOpenApplicant = (bool) auth('web')->user()?->canOpenRoute('admin.applicants.show');
         $sections = [
             'general' => [
                 'title' => 'Pendaftar Umum',
                 'jenis' => 'umum',
-                'description' => 'Nomor ' . \App\Services\SelectionNumber::format($selectedWave, 1) . ' dan seterusnya, urut dari pendaftar paling awal. Beri Nomor menambahkan nomor lanjutan untuk yang baru bayar; Susun Ulang mengurutkan ulang semua nomor umum, lakukan sebelum kartu dicetak.',
+                'description' => 'Nomor ' . \App\Services\SelectionNumber::format($selectedWave, $selectedBatch->number_start) . ' dan seterusnya, urut dari pendaftar paling awal. Beri Nomor menambahkan nomor lanjutan untuk yang baru bayar; Susun Ulang mengurutkan ulang semua nomor umum, lakukan sebelum kartu dicetak.',
                 'empty' => 'Belum ada pendaftar umum ' . $selectedWave->name . ' yang sudah bayar formulir.',
             ],
             'partner' => [
@@ -33,11 +33,11 @@
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p class="text-sm font-semibold text-slate-500">Format nomor</p>
             <p class="mt-2 text-2xl font-bold tabular-nums text-polmind-blue">
-                {{ \App\Services\SelectionNumber::format($selectedWave, 1) }}
+                {{ \App\Services\SelectionNumber::format($selectedWave, $selectedBatch->number_start) }}
                 <span class="text-base font-semibold text-purple-700">· {{ \App\Services\SelectionNumber::format($selectedWave, $partnerStart) }}</span>
             </p>
             <p class="mt-1 text-xs leading-5 text-slate-500">
-                {{ $waveDigit }} = kode {{ $selectedWave->name }}. Umum mulai 001, mitra mulai {{ str_pad((string) $partnerStart, 3, '0', STR_PAD_LEFT) }}.
+                {{ $waveDigit }} = kode {{ $selectedWave->name }}. Umum mulai {{ str_pad((string) $selectedBatch->number_start, 3, '0', STR_PAD_LEFT) }}, mitra mulai {{ str_pad((string) $partnerStart, 3, '0', STR_PAD_LEFT) }}.
             </p>
         </div>
         @foreach($sections as $key => $section)
@@ -73,9 +73,18 @@
                 </div>
 
                 <div class="flex shrink-0 flex-wrap items-end gap-2">
-                    <form action="{{ route('admin.spmb.numbers.assign', $selectedWave) }}" method="POST">
+                    <form action="{{ route('admin.spmb.numbers.assign', $selectedWave) }}" method="POST" class="flex items-end gap-2">
                         @csrf
+                        <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                         <input type="hidden" name="jenis" value="{{ $section['jenis'] }}">
+                        @if($batches->count() > 1 && $unnumbered->isNotEmpty())
+                            <label class="text-xs font-semibold text-slate-600">
+                                Jumlah peserta
+                                <input type="number" name="jumlah" min="1" max="{{ $unnumbered->count() }}" placeholder="Semua"
+                                       title="Kosongkan untuk semua. Sisanya bisa dimasukkan ke batch lain."
+                                       class="mt-1 block w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold outline-none">
+                            </label>
+                        @endif
                         <button type="submit" @disabled($unnumbered->isEmpty())
                                 class="rounded-lg bg-polmind-blue px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
                             Beri Nomor ({{ $unnumbered->count() }})
@@ -94,13 +103,14 @@
                               confirmButtonColor: '#003B82',
                           }).then((result) => result.isConfirmed && $el.submit())">
                         @csrf
+                        <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                         <input type="hidden" name="jenis" value="{{ $section['jenis'] }}">
                         @if($isPartner)
                             <label class="text-xs font-semibold text-slate-600">
                                 Mulai dari
                                 <span class="mt-1 flex items-center rounded-lg border border-slate-300 bg-white text-sm">
                                     <span class="pl-3 text-slate-500">{{ $waveDigit }}.</span>
-                                    <input type="number" name="mulai" min="1" max="999" required value="{{ old('mulai', $partnerStart) }}"
+                                    <input type="number" name="mulai" min="1" max="9999" required value="{{ old('mulai', $partnerStart) }}"
                                            class="w-20 rounded-lg border-0 px-1 py-2 text-sm font-semibold outline-none">
                                 </span>
                             </label>
@@ -163,7 +173,7 @@
     @endforeach
 
     <div class="flex justify-end">
-        <a href="{{ route('admin.spmb.prints.index', ['gelombang' => $selectedWave->id]) }}"
+        <a href="{{ route('admin.spmb.prints.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}"
            class="inline-flex items-center gap-2 rounded-lg bg-polmind-yellow px-4 py-2.5 text-sm font-bold text-polmind-blue-dark hover:brightness-95">
             <x-icon name="printer" class="h-4 w-4" stroke-width="2" />
             Cetak Kartu &amp; Daftar Hadir

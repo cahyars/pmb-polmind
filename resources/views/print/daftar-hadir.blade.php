@@ -1,13 +1,13 @@
 @extends('layouts.print')
 
 @section('title', 'Daftar Hadir Peserta ' . $wave->name)
-@section('back_url', route('admin.spmb.prints.index', ['gelombang' => $wave->id]))
+@section('back_url', route('admin.spmb.prints.index', ['gelombang' => $wave->id, 'batch' => $batch->id]))
 
 @section('content')
 @php
     $pmbYear = $wave->pmbYear;
     $academicYear = $pmbYear ? 'TAHUN AKADEMIK ' . $pmbYear->year . '/' . ((int) $pmbYear->year + 1) : '';
-    $subtitle = $wave->name . ' · ' . ($group?->name ?? ($partner ? 'Pendaftar SMK Mitra Industri' : 'Pendaftar Umum'));
+    $subtitle = $wave->name . ($batches->count() > 1 ? ' · ' . $batch->name : '') . ' · ' . ($group?->name ?? ($partner ? 'Pendaftar SMK Mitra Industri' : 'Pendaftar Umum'));
 @endphp
 
 <style>

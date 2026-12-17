@@ -13,7 +13,9 @@ class SelectionStatusController extends Controller
 
         $applicant->load([
             'pmbYear',
-            'admissionWave.selectionSchedules.component',
+            'admissionWave.selectionBatches.schedules.component',
+            'selectionBatch.schedules.component',
+            'selectionBatch.admissionWave',
             'studyProgram',
             'secondStudyProgram',
             'classType',

@@ -24,7 +24,7 @@
         @if($unnumbered)
             <div class="rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
                 <span class="font-semibold">{{ $unnumbered }} camaba {{ $selectedWave->name }} sudah bayar formulir tetapi belum bernomor peserta</span>, sehingga belum bisa dikelompokkan.
-                <a href="{{ route('admin.spmb.numbers.index', ['gelombang' => $selectedWave->id]) }}" class="font-semibold text-polmind-blue underline">Beri nomor peserta</a>
+                <a href="{{ route('admin.spmb.numbers.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}" class="font-semibold text-polmind-blue underline">Beri nomor peserta</a>
             </div>
         @endif
 
@@ -47,7 +47,7 @@
         <section class="rounded-xl border border-slate-200 bg-white shadow-sm" x-data="{ adding: false }">
             <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 lg:flex-row lg:items-center">
                 <div>
-                    <h2 class="text-base font-semibold text-slate-900">Kelompok {{ $selectedWave->name }}</h2>
+                    <h2 class="text-base font-semibold text-slate-900">Kelompok {{ $selectedWave->name }}{{ $batches->count() > 1 ? ' · ' . $selectedBatch->name : '' }}</h2>
                     <p class="mt-1 text-sm leading-6 text-slate-600">
                         Bagi Ulang Semua membagi peserta umum ke kelompok dalam blok nomor yang sama besar; pendaftar mitra masuk kelompok mitra.
                     </p>
@@ -57,6 +57,7 @@
                     <div class="flex shrink-0 flex-wrap gap-2">
                         <form action="{{ route('admin.spmb.groups.distribute', $selectedWave) }}" method="POST">
                             @csrf
+                            <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                             <input type="hidden" name="mode" value="belum">
                             <button type="submit" @disabled(! $ungrouped)
                                     class="rounded-lg bg-polmind-blue px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
@@ -76,6 +77,7 @@
                                   confirmButtonColor: '#003B82',
                               }).then((result) => result.isConfirmed && $el.submit())">
                             @csrf
+                            <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                             <input type="hidden" name="mode" value="semua">
                             <button type="submit" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 Bagi Ulang Semua
@@ -98,6 +100,7 @@
                     <div class="mt-5 flex flex-wrap justify-center gap-2">
                         <form action="{{ route('admin.spmb.groups.defaults', $selectedWave) }}" method="POST">
                             @csrf
+                            <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                             <button type="submit" class="rounded-lg bg-polmind-blue px-5 py-3 text-sm font-semibold text-white hover:brightness-110">Buat Kelompok Standar</button>
                         </form>
                         <button type="button" @click="adding = ! adding" class="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Buat Manual</button>
@@ -107,6 +110,7 @@
 
             <form x-show="adding" x-cloak action="{{ route('admin.spmb.groups.store', $selectedWave) }}" method="POST" class="grid gap-5 border-b border-slate-200 bg-slate-50 p-6 md:grid-cols-2">
                 @csrf
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 @include('admin.spmb.partials.group-fields', ['group' => null])
                 <div class="flex justify-end md:col-span-2">
                     <button type="submit" class="rounded-lg bg-polmind-blue px-6 py-3 text-sm font-bold text-white hover:bg-polmind-blue-dark">Simpan Kelompok</button>
@@ -133,7 +137,7 @@
                                 @endforelse
                             </div>
                             <div class="mt-auto flex gap-2 pt-4">
-                                <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id, 'kelompok' => $group->id]) }}"
+                                <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id, 'kelompok' => $group->id]) }}"
                                    class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-700 hover:border-polmind-blue hover:text-polmind-blue">Anggota</a>
                                 <button type="button" @click="editing = true" class="flex-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-polmind-blue">Edit</button>
                                 <form action="{{ route('admin.spmb.groups.destroy', $group) }}" method="POST"
@@ -171,10 +175,10 @@
             <div class="border-b border-slate-200 p-6">
                 <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
                     <div>
-                        <h2 class="text-base font-semibold text-slate-900">Peserta {{ $selectedWave->name }}</h2>
+                        <h2 class="text-base font-semibold text-slate-900">Peserta {{ $selectedWave->name }}{{ $batches->count() > 1 ? ' · ' . $selectedBatch->name : '' }}</h2>
                         <p class="mt-1 text-sm text-slate-600">Centang peserta lalu pilih kelompok tujuan untuk memindahkan secara manual.</p>
                     </div>
-                    <a href="{{ route('admin.spmb.prints.index', ['gelombang' => $selectedWave->id]) }}"
+                    <a href="{{ route('admin.spmb.prints.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}"
                        class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-polmind-yellow px-4 py-2.5 text-sm font-bold text-polmind-blue-dark hover:brightness-95">
                         <x-icon name="printer" class="h-4 w-4" stroke-width="2" />
                         Cetak Dokumen Tes
@@ -183,6 +187,7 @@
 
                 <form method="GET" action="{{ route('admin.spmb.groups.index') }}" class="mt-5 grid gap-3 md:grid-cols-4">
                     <input type="hidden" name="gelombang" value="{{ $selectedWave->id }}">
+                    <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                     <div>
                         <label for="filter-kelompok" class="text-xs font-semibold text-slate-600">Kelompok</label>
                         <select id="filter-kelompok" name="kelompok" class="{{ $filterInput }}">
@@ -207,7 +212,7 @@
                     </div>
                     <div class="flex items-end gap-2">
                         <button type="submit" class="flex-1 rounded-lg bg-polmind-blue px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
-                        <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id]) }}" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Reset</a>
+                        <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">Reset</a>
                     </div>
                 </form>
             </div>
@@ -216,6 +221,7 @@
                   x-data="{ selected: [], all: @js($participants->pluck('id')) }">
                 @csrf
                 @method('PATCH')
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 @foreach(['kelompok', 'jenis', 'keyword'] as $filter)
                     @if(filled($filters[$filter] ?? null))
                         <input type="hidden" name="{{ $filter }}" value="{{ $filters[$filter] }}">

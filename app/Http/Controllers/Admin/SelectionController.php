@@ -6,13 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AchievementLevel;
 use App\Models\Applicant;
 use App\Models\FeeComponent;
-use App\Models\Invoice;
-use App\Models\InvoiceItem;
-use App\Models\ReRegistration;
 use App\Models\Selection;
 use App\Models\SelectionComponent;
 use App\Models\SelectionScore;
 use App\Models\StudyProgram;
+use App\Services\ReRegistrationInvoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,13 +26,18 @@ class SelectionController extends Controller
         'ditolak' => 'ditolak',
     ];
 
-    private const NOT_READY_MESSAGE = 'Camaba belum siap diseleksi. Pastikan berkas dan pembayaran pendaftaran sudah valid.';
+    /** Keputusan rapat pleno => status seleksi camaba. */
+    private const PLENO_DECISIONS = [
+        'lolos' => 'diterima',
+        'cadangan' => 'cadangan',
+        'tidak_lolos' => 'ditolak',
+    ];
+
+    private const NOT_READY_MESSAGE = 'Camaba belum siap diseleksi. Pastikan pembayaran pendaftaran sudah valid.';
 
     public function index(Request $request)
     {
-        $readySelection = Applicant::where('document_status', 'valid')
-            ->where('payment_status', 'valid')
-            ->count();
+        $readySelection = Applicant::where('payment_status', 'valid')->count();
 
         $acceptedApplicants = Applicant::where('selection_status', 'diterima')->count();
         $reserveApplicants = Applicant::where('selection_status', 'cadangan')->count();
@@ -52,7 +55,7 @@ class SelectionController extends Controller
                 'acceptedStudyProgram',
                 'classType',
                 'education',
-                'selection',
+                'selection.plenoStudyProgram',
                 'reRegistrationInvoice',
             ])
             ->when($request->filled('keyword'), function ($query) use ($request) {
@@ -77,15 +80,11 @@ class SelectionController extends Controller
             })
             ->when($request->filled('ready_status'), function ($query) use ($request) {
                 if ($request->ready_status === 'ready') {
-                    $query->where('document_status', 'valid')
-                        ->where('payment_status', 'valid');
+                    $query->where('payment_status', 'valid');
                 }
 
                 if ($request->ready_status === 'not_ready') {
-                    $query->where(function ($q) {
-                        $q->where('document_status', '!=', 'valid')
-                            ->orWhere('payment_status', '!=', 'valid');
-                    });
+                    $query->where('payment_status', '!=', 'valid');
                 }
             })
             ->when($request->filled('status'), function ($query) use ($request) {
@@ -95,13 +94,22 @@ class SelectionController extends Controller
             ->paginate($this->perPage($request))
             ->withQueryString();
 
+        $achievementLevels = AchievementLevel::where('is_active', true)->orderBy('sort_order')->get();
+        $spiWithoutLevel = FeeComponent::with(['pathAmounts', 'waveAmounts'])
+            ->where('code', FeeComponent::SPI_CODE)
+            ->where('is_active', true)
+            ->first()
+            ?->amountFor('prestasi');
+
         return view('admin.selections.index', compact(
             'readySelection',
             'acceptedApplicants',
             'reserveApplicants',
             'rejectedApplicants',
             'studyPrograms',
-            'applicants'
+            'applicants',
+            'achievementLevels',
+            'spiWithoutLevel'
         ));
     }
 
@@ -193,15 +201,20 @@ class SelectionController extends Controller
             return back()->withErrors($message);
         }
 
-        if ($achievementLevelId !== $applicant->achievement_level_id && $this->invoiceLocked($applicant->reRegistrationInvoice)) {
+        if ($achievementLevelId !== $applicant->achievement_level_id && ReRegistrationInvoice::isLocked($applicant->reRegistrationInvoice)) {
             return back()->withErrors('Kategori prestasi tidak dapat diubah karena camaba sudah melakukan pembayaran daftar ulang.');
         }
 
         $components = $this->componentsFor($applicant);
-        $scores = $this->validateScores($request, $components);
+        $hasScores = $request->has('scores');
+        $scores = $hasScores ? $this->validateScores($request, $components) : [];
 
-        DB::transaction(function () use ($applicant, $components, $scores, $status, $acceptedProgramId, $achievementLevelId, $validated) {
-            $selection = $this->storeScores($applicant, $components, $scores);
+        DB::transaction(function () use ($applicant, $components, $scores, $hasScores, $status, $acceptedProgramId, $achievementLevelId, $validated) {
+            $selection = Selection::firstOrCreate(['applicant_id' => $applicant->id]);
+
+            if ($hasScores) {
+                $selection = $this->storeScores($applicant, $components, $scores);
+            }
 
             $selection->update([
                 'status' => $status,
@@ -215,16 +228,16 @@ class SelectionController extends Controller
                 'accepted_study_program_id' => $acceptedProgramId,
                 'achievement_level_id' => $achievementLevelId,
                 // Daftar ulang yang sudah dibayar tidak dimulai ulang saat keputusan disimpan lagi.
-                ...($this->invoiceLocked($applicant->reRegistrationInvoice) ? [] : [
+                ...(ReRegistrationInvoice::isLocked($applicant->reRegistrationInvoice) ? [] : [
                     're_registration_status' => 'belum_daftar_ulang',
                     'sync_status' => 'belum_siap',
                 ]),
             ]);
 
             if ($status === 'diterima') {
-                $this->createReRegistrationInvoice($applicant);
+                ReRegistrationInvoice::create($applicant);
             } else {
-                $this->cancelReRegistrationInvoice($applicant);
+                ReRegistrationInvoice::cancel($applicant);
             }
         });
 
@@ -236,9 +249,102 @@ class SelectionController extends Controller
         });
     }
 
+    /**
+     * Terapkan keputusan rapat pleno ke status seleksi camaba.
+     *
+     * Hanya keputusan pleno yang belum pernah diterapkan, atau yang diubah setelah keputusan terakhir
+     * disimpan, yang diproses. Keputusan manual di Penetapan Hasil karena itu tidak tertimpa.
+     */
+    public function syncFromPleno(Request $request)
+    {
+        $syncedCount = 0;
+        $lockedCount = 0;
+        $keptCount = 0;
+        $needsLevel = [];
+
+        $applicants = Applicant::query()
+            ->where('payment_status', 'valid')
+            ->whereHas('selection', fn ($q) => $q->whereIn('pleno_status', array_keys(self::PLENO_DECISIONS)))
+            ->with(['selection', 'reRegistrationInvoice'])
+            ->get();
+
+        DB::transaction(function () use ($applicants, &$syncedCount, &$lockedCount, &$keptCount, &$needsLevel) {
+            foreach ($applicants as $applicant) {
+                $selection = $applicant->selection;
+                $status = self::PLENO_DECISIONS[$selection->pleno_status];
+                $accepted = $status === 'diterima';
+                $programId = $accepted ? ($selection->pleno_study_program_id ?: $applicant->study_program_id) : null;
+
+                // Sudah sesuai hasil pleno: jangan sentuh invoice dan skema cicilannya.
+                if ($applicant->selection_status === $status && (int) $applicant->accepted_study_program_id === (int) $programId) {
+                    continue;
+                }
+
+                if (! $selection->hasPendingPlenoDecision()) {
+                    $keptCount++;
+
+                    continue;
+                }
+
+                // Jangan ubah jika camaba sudah bayar daftar ulang atau sudah punya NIM.
+                if (ReRegistrationInvoice::isLocked($applicant->reRegistrationInvoice) || filled($applicant->nim)) {
+                    $lockedCount++;
+
+                    continue;
+                }
+
+                // Nominal SPI jalur Prestasi mengikuti kategori, yang harus dipilih manual.
+                if ($accepted && $applicant->registration_path === 'prestasi' && ! $applicant->achievement_level_id) {
+                    $needsLevel[] = $applicant->full_name;
+
+                    continue;
+                }
+
+                $selection->update([
+                    'status' => $status,
+                    // Catatan ini tampil ke camaba; catatan pleno bersifat internal dan tidak pernah disalin ke sini.
+                    'note' => $selection->note ?: ($status === 'ditolak' ? 'Tidak lolos seleksi.' : null),
+                    'decided_at' => now(),
+                    'decided_by_name' => $this->actorName(),
+                ]);
+
+                $applicant->update([
+                    'selection_status' => $status,
+                    'accepted_study_program_id' => $programId,
+                    're_registration_status' => 'belum_daftar_ulang',
+                    'sync_status' => 'belum_siap',
+                ]);
+
+                if ($accepted) {
+                    ReRegistrationInvoice::create($applicant);
+                } else {
+                    ReRegistrationInvoice::cancel($applicant);
+                }
+
+                $syncedCount++;
+            }
+        });
+
+        $notes = array_filter([
+            $keptCount ? "{$keptCount} peserta tetap memakai keputusan manual." : null,
+            $lockedCount ? "{$lockedCount} peserta dilewati karena sudah ada pembayaran daftar ulang atau NIM." : null,
+        ]);
+
+        $response = back()->with('success', trim(($syncedCount
+            ? "Berhasil menyinkronkan {$syncedCount} keputusan seleksi sesuai hasil rapat pleno."
+            : 'Tidak ada keputusan rapat pleno baru yang perlu disinkronkan.') . ' ' . implode(' ', $notes)));
+
+        if ($needsLevel) {
+            $names = implode(', ', array_slice($needsLevel, 0, 5)) . (count($needsLevel) > 5 ? ', dan ' . (count($needsLevel) - 5) . ' lainnya' : '');
+            $response->withErrors(count($needsLevel) . " peserta jalur Prestasi belum disinkronkan karena kategori prestasinya belum dipilih: {$names}. Tetapkan lewat tombol Proses agar nominal SPI-nya benar.");
+        }
+
+        return $response;
+    }
+
     private function isReady(Applicant $applicant): bool
     {
-        return $applicant->document_status === 'valid' && $applicant->payment_status === 'valid';
+        return $applicant->payment_status === 'valid';
     }
 
     private function guardSelectionDecision(Applicant $applicant, string $targetStatus, $acceptedProgramId): ?string
@@ -251,7 +357,7 @@ class SelectionController extends Controller
 
         $reRegistrationInvoice = $applicant->reRegistrationInvoice;
 
-        $hasReRegistrationActivity = filled($applicant->nim) || $this->invoiceLocked($reRegistrationInvoice);
+        $hasReRegistrationActivity = filled($applicant->nim) || ReRegistrationInvoice::isLocked($reRegistrationInvoice);
 
         if ($hasReRegistrationActivity && $targetStatus !== 'diterima') {
             return 'Status seleksi tidak dapat diubah karena camaba sudah memiliki aktivitas pembayaran daftar ulang.';
@@ -307,18 +413,36 @@ class SelectionController extends Controller
     {
         $selection = Selection::firstOrCreate(['applicant_id' => $applicant->id]);
 
+        $existing = $selection->scores()->get()->keyBy('selection_component_id');
+
         foreach ($components as $component) {
+            // Hasil MCU berupa teks dari PIC, tidak punya kolom angka di form ini.
+            if ($component->isTextResult()) {
+                continue;
+            }
+
             $score = $scores[$component->id] ?? null;
+            $current = $existing->get($component->id);
 
             if ($score === null || $score === '') {
-                $selection->scores()->where('selection_component_id', $component->id)->delete();
+                // Nilai dihapus, tetapi catatan dan rincian dari PIC (putaran, keterangan) tetap disimpan.
+                if ($current?->hasPicDetails()) {
+                    $current->update(['score' => null]);
+                } else {
+                    $current?->delete();
+                }
 
+                continue;
+            }
+
+            // Nilai tidak berubah: rincian dari PIC (skor aktual, keterangan) dibiarkan.
+            if ($current && $current->score !== null && (float) $current->score === (float) $score) {
                 continue;
             }
 
             $selection->scores()->updateOrCreate(
                 ['selection_component_id' => $component->id],
-                ['score' => $score]
+                ['score' => $score] + SelectionScore::derivedFrom($component, (float) $score)
             );
         }
 
@@ -327,127 +451,5 @@ class SelectionController extends Controller
         ]);
 
         return $selection;
-    }
-
-    /**
-     * Tagihan daftar ulang sudah ada pembayarannya, sehingga nominalnya tidak boleh berubah lagi.
-     */
-    private function invoiceLocked(?Invoice $invoice): bool
-    {
-        return $invoice && in_array($invoice->status, ['waiting_verification', 'partial', 'paid'], true);
-    }
-
-    /**
-     * Batas bayar daftar ulang: akhir periode daftar ulang gelombang camaba, atau 14 hari
-     * bila periode itu belum diisi atau sudah lewat.
-     */
-    private function reRegistrationDueDate(Applicant $applicant): string
-    {
-        $end = $applicant->admissionWave?->re_registration_end_date;
-
-        return ($end && $end->gte(today()) ? $end : now()->addDays(14))->toDateString();
-    }
-
-    private function createReRegistrationInvoice(Applicant $applicant): void
-    {
-        $applicant->load(['achievementLevel', 'admissionWave']);
-
-        $fees = FeeComponent::with(['pathAmounts', 'waveAmounts'])
-            ->where('type', 're_registration')
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->get();
-
-        // Nominal per jalur, per gelombang pendaftaran, atau per kategori prestasi (SPI).
-        $prices = $fees->mapWithKeys(fn (FeeComponent $fee) => [$fee->id => $fee->priceFor($applicant)]);
-        $totalAmount = $prices->sum(fn ($price) => (float) $price['amount']);
-        $dueDate = $this->reRegistrationDueDate($applicant);
-
-        $invoice = Invoice::where('applicant_id', $applicant->id)
-            ->where('type', 're_registration')
-            ->first();
-
-        if ($this->invoiceLocked($invoice)) {
-            return;
-        }
-
-        if (! $invoice) {
-            $invoice = Invoice::create([
-                'applicant_id' => $applicant->id,
-                'invoice_number' => 'INV/DU/' . now()->format('Y') . '/' . $applicant->registration_number,
-                'type' => 're_registration',
-                'issue_date' => now()->toDateString(),
-                'due_date' => $dueDate,
-                'total_amount' => $totalAmount,
-                'status' => 'unpaid',
-                'note' => 'Invoice daftar ulang otomatis setelah camaba dinyatakan diterima.',
-            ]);
-        } else {
-            // Nominal bisa berubah, jadwal cicilan lama tidak lagi cocok.
-            $invoice->installments()->delete();
-
-            $invoice->update([
-                'installment_enabled_at' => null,
-                'installment_enabled_by_name' => null,
-                'invoice_number' => $invoice->invoice_number ?: 'INV/DU/' . now()->format('Y') . '/' . $applicant->registration_number,
-                'issue_date' => now()->toDateString(),
-                'due_date' => $dueDate,
-                'total_amount' => $totalAmount,
-                'status' => 'unpaid',
-                'note' => 'Invoice daftar ulang otomatis setelah camaba dinyatakan diterima.',
-            ]);
-
-            // Komponen yang sudah dinonaktifkan di Master Data tidak ditagihkan lagi.
-            $invoice->items()->whereNotIn('fee_component_id', $fees->pluck('id'))->get()->each->delete();
-        }
-
-        foreach ($fees as $fee) {
-            InvoiceItem::updateOrCreate(
-                [
-                    'invoice_id' => $invoice->id,
-                    'fee_component_id' => $fee->id,
-                ],
-                [
-                    'name' => $prices[$fee->id]['name'],
-                    'amount' => $prices[$fee->id]['amount'],
-                    'quantity' => 1,
-                    'subtotal' => $prices[$fee->id]['amount'],
-                    'sort_order' => $fee->sort_order,
-                ]
-            );
-        }
-
-        ReRegistration::updateOrCreate(
-            ['applicant_id' => $applicant->id],
-            [
-                'invoice_id' => $invoice->id,
-                'status' => 'belum_daftar_ulang',
-                'deadline_date' => $dueDate,
-                'validated_at' => null,
-                'validated_by_name' => null,
-                'ready_sync_at' => null,
-                'admin_note' => null,
-            ]
-        );
-    }
-
-    private function cancelReRegistrationInvoice(Applicant $applicant): void
-    {
-        $invoice = Invoice::where('applicant_id', $applicant->id)
-            ->where('type', 're_registration')
-            ->first();
-
-        if ($invoice && ! in_array($invoice->status, ['waiting_verification', 'partial', 'paid'])) {
-            $invoice->update([
-                'status' => 'cancelled',
-                'note' => 'Invoice daftar ulang dibatalkan karena status seleksi bukan diterima.',
-            ]);
-        }
-
-        // Per model (bukan update massal) agar perubahan tercatat di Log Aktivitas.
-        ReRegistration::where('applicant_id', $applicant->id)->get()->each->update([
-            'status' => 'belum_daftar_ulang',
-            'ready_sync_at' => null,
-        ]);
     }
 }

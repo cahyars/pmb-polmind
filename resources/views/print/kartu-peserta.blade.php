@@ -1,7 +1,7 @@
 @extends('layouts.print')
 
 @section('title', 'Kartu Peserta Seleksi' . ($wave ? ' ' . $wave->name : ''))
-@section('back_url', route('admin.spmb.prints.index', array_filter(['gelombang' => $wave?->id])))
+@section('back_url', route('admin.spmb.prints.index', array_filter(['gelombang' => $wave?->id, 'batch' => $batch?->id])))
 
 @section('content')
 @php
@@ -40,6 +40,16 @@
             @endforeach
         </select>
     </div>
+    @if($batches->count() > 1)
+        <div>
+            <label for="batch" class="text-xs font-semibold text-slate-600">Batch tes</label>
+            <select id="batch" name="batch" class="{{ $input }}">
+                @foreach($batches as $option)
+                    <option value="{{ $option->id }}" @selected($batch?->is($option))>{{ $option->name }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endif
     <div>
         <label for="kelompok" class="text-xs font-semibold text-slate-600">Kelompok</label>
         <select id="kelompok" name="kelompok" class="{{ $input }}">

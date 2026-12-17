@@ -21,9 +21,9 @@
         <div class="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm" x-data="{ adding: {{ $errors->any() && old('_form') === 'schedule-create' ? 'true' : 'false' }} }">
             <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 md:flex-row md:items-center">
                 <div>
-                    <h2 class="text-base font-semibold text-slate-900">Jadwal Tes {{ $selectedWave->name }}</h2>
+                    <h2 class="text-base font-semibold text-slate-900">Jadwal Tes {{ $selectedWave->name }}{{ $batches->count() > 1 ? ' · ' . $selectedBatch->name : '' }}</h2>
                     <p class="mt-2 text-sm leading-6 text-slate-600">
-                        Tampil di landing page dan halaman status seleksi camaba gelombang ini.
+                        Tampil di halaman status seleksi dan kartu ujian peserta batch ini.
                     </p>
                 </div>
 
@@ -49,6 +49,7 @@
                 @csrf
                 <input type="hidden" name="_form" value="schedule-create">
                 <input type="hidden" name="admission_wave_id" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="selection_batch_id" value="{{ $selectedBatch->id }}">
 
                 @include('admin.spmb.partials.schedule-fields', ['schedule' => null])
 
@@ -59,7 +60,7 @@
             </form>
 
             <ul class="divide-y divide-slate-100">
-                @forelse($selectedWave->selectionSchedules as $schedule)
+                @forelse($selectedBatch->schedules as $schedule)
                     <li x-data="{ editing: false }" class="p-5 sm:px-6">
                         <div x-show="! editing" class="flex flex-col gap-4 md:flex-row md:items-start">
                             <div class="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg bg-blue-50 text-polmind-blue">
@@ -100,6 +101,7 @@
                             @csrf
                             @method('PUT')
                             <input type="hidden" name="admission_wave_id" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="selection_batch_id" value="{{ $selectedBatch->id }}">
 
                             @include('admin.spmb.partials.schedule-fields', ['schedule' => $schedule])
 
@@ -132,22 +134,23 @@
                   class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
 
-                <h2 class="text-base font-semibold text-slate-900">Pengumuman & Daftar Ulang</h2>
+                <h2 class="text-base font-semibold text-slate-900">Pengumuman & Daftar Ulang{{ $batches->count() > 1 ? ' ' . $selectedBatch->name : '' }}</h2>
 
                 <div class="mt-4 space-y-4">
                     <div>
                         <label for="announcement_date" class="text-xs font-semibold text-slate-600">Tanggal Pengumuman</label>
-                        <input id="announcement_date" type="date" name="announcement_date" value="{{ old('announcement_date', $selectedWave->announcement_date?->format('Y-m-d')) }}" class="{{ $dateField }}">
+                        <input id="announcement_date" type="date" name="announcement_date" value="{{ old('announcement_date', $selectedBatch->announcementDate()?->format('Y-m-d')) }}" class="{{ $dateField }}">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div class="min-w-0">
                             <label for="re_registration_start_date" class="text-xs font-semibold text-slate-600">Daftar Ulang Mulai</label>
-                            <input id="re_registration_start_date" type="date" name="re_registration_start_date" value="{{ old('re_registration_start_date', $selectedWave->re_registration_start_date?->format('Y-m-d')) }}" class="{{ $dateField }}">
+                            <input id="re_registration_start_date" type="date" name="re_registration_start_date" value="{{ old('re_registration_start_date', $selectedBatch->reRegistrationStart()?->format('Y-m-d')) }}" class="{{ $dateField }}">
                         </div>
                         <div class="min-w-0">
                             <label for="re_registration_end_date" class="text-xs font-semibold text-slate-600">Sampai</label>
-                            <input id="re_registration_end_date" type="date" name="re_registration_end_date" value="{{ old('re_registration_end_date', $selectedWave->re_registration_end_date?->format('Y-m-d')) }}" class="{{ $dateField }}">
+                            <input id="re_registration_end_date" type="date" name="re_registration_end_date" value="{{ old('re_registration_end_date', $selectedBatch->reRegistrationEnd()?->format('Y-m-d')) }}" class="{{ $dateField }}">
                         </div>
                     </div>
                 </div>

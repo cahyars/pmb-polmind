@@ -47,6 +47,21 @@
         'sudah_sinkron' => 'bg-green-100 text-green-700',
         'gagal_sinkron' => 'bg-red-100 text-red-700',
     ];
+
+    // Label singkat dan ikon untuk badge kecil di tabel; label lengkap muncul di tooltip.
+    $statusShortLabels = ['belum_daftar_ulang' => 'Belum DU', 'menunggu_verifikasi' => 'Menunggu'];
+    $statusIcons = ['belum_daftar_ulang' => 'clock', 'menunggu_verifikasi' => 'clock', 'valid' => 'check', 'ditolak' => 'close', 'lewat_batas' => 'warning'];
+    $invoiceStatusIcons = ['unpaid' => 'card', 'waiting_verification' => 'clock', 'partial' => 'card', 'paid' => 'check', 'rejected' => 'close', 'cancelled' => 'close'];
+    $syncStatusIcons = ['belum_siap' => 'clock', 'siap_sinkron' => 'upload', 'proses_sinkron' => 'sync', 'sudah_sinkron' => 'check', 'gagal_sinkron' => 'warning'];
+    $paymentLabels = ['valid' => 'Valid', 'waiting_verification' => 'Menunggu', 'rejected' => 'Ditolak'];
+    $paymentClasses = ['valid' => 'bg-green-100 text-green-700', 'waiting_verification' => 'bg-yellow-100 text-yellow-700', 'rejected' => 'bg-red-100 text-red-700'];
+
+    $badge = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold';
+    $action = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border transition';
+    $rupiah = fn ($amount) => 'Rp' . number_format((float) $amount, 0, ',', '.');
+
+    $canOpenApplicant = (bool) auth('web')->user()?->canOpenRoute('admin.applicants.show');
+    $canOpenProof = (bool) auth('web')->user()?->canOpenRoute('admin.payments.proof');
 @endphp
 
 <div class="space-y-8">
@@ -105,7 +120,7 @@
         ] as $card)
             <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
                 <p class="text-sm font-semibold text-slate-500">{{ $card['label'] }}</p>
-                <p class="mt-3 text-3xl font-bold {{ $card['class'] }}">{{ $card['value'] }}</p>
+                <p class="mt-3 font-bold leading-9 {{ is_string($card['value']) ? 'text-lg tracking-tight' : 'text-3xl' }} {{ $card['class'] }}">{{ $card['value'] }}</p>
                 <p class="mt-2 text-xs font-medium text-slate-500">{{ $card['desc'] }}</p>
             </div>
         @endforeach
@@ -228,7 +243,7 @@
             <div>
                 <h2 class="text-base font-semibold text-slate-900">Data Daftar Ulang</h2>
                 <p class="mt-2 text-sm leading-6 text-slate-600">
-                    Halaman ini untuk monitoring final daftar ulang. Validasi hanya bisa dilakukan jika pembayaran valid sudah lunas.
+                    Halaman ini untuk monitoring final daftar ulang. Daftar ulang selesai jika pembayaran sudah valid dan berkas wajib sudah lengkap.
                 </p>
             </div>
 
@@ -238,40 +253,33 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1550px] text-left text-sm">
-                <thead class="border-b border-slate-200 bg-white text-xs text-slate-400 [&_th]:font-medium">
+            <table class="w-full text-left text-sm">
+                <thead class="border-b border-slate-200 bg-white text-xs text-slate-500 [&_th]:font-medium">
                     <tr>
-                        <th class="px-5 py-3.5">No</th>
-                        <th class="px-5 py-3.5">Camaba</th>
-                        <th class="px-5 py-3.5">Jalur</th>
-                        <th class="px-5 py-3.5">Program</th>
-                        <th class="px-5 py-3.5">Invoice DU</th>
-                        <th class="px-5 py-3.5">Progress Pembayaran</th>
-                        <th class="px-5 py-3.5">Riwayat Pembayaran</th>
-                        <th class="px-5 py-3.5">Status DU</th>
-                        <th class="px-5 py-3.5">Sync SIAKAD</th>
-                        <th class="px-5 py-3.5 text-right">Aksi</th>
+                        <th class="px-4 py-3">No</th>
+                        <th class="px-4 py-3">Camaba</th>
+                        <th class="px-4 py-3">Prodi</th>
+                        <th class="px-4 py-3">Invoice</th>
+                        <th class="px-4 py-3">Progres</th>
+                        <th class="px-4 py-3">Status DU</th>
+                        <th class="px-4 py-3">Sync</th>
+                        <th class="px-4 py-3 text-right">Aksi</th>
                     </tr>
                 </thead>
 
-                <tbody class="table-zebra">
+                {{-- openRow: baris yang rinciannya dibuka; rejectRow: baris yang form tolaknya dibuka. --}}
+                <tbody class="divide-y divide-slate-100" x-data="{ openRow: null, rejectRow: null }">
                     @forelse($reRegistrations as $reRegistration)
                         @php
                             $applicant = $reRegistration->applicant;
                             $invoice = $reRegistration->invoice;
+                            $rowId = $reRegistration->id;
 
                             $payments = $invoice?->payments?->sortByDesc('created_at')->values() ?? collect();
 
                             $totalAmount = (float) ($invoice?->total_amount ?? 0);
-
-                            $validPaidAmount = (float) $payments
-                                ->where('status', 'valid')
-                                ->sum('amount');
-
-                            $waitingPaidAmount = (float) $payments
-                                ->where('status', 'waiting_verification')
-                                ->sum('amount');
-
+                            $validPaidAmount = (float) $payments->where('status', 'valid')->sum('amount');
+                            $waitingPaidAmount = (float) $payments->where('status', 'waiting_verification')->sum('amount');
                             $remainingAmount = max(0, $totalAmount - $validPaidAmount);
 
                             $progressPercentage = $totalAmount > 0
@@ -279,13 +287,15 @@
                                 : 0;
 
                             $isFullyPaid = $totalAmount <= 0 || $validPaidAmount >= $totalAmount;
-
                             $registrationPath = $applicant?->registration_path ?? 'umum';
-
                             $syncStatus = $applicant?->sync_status ?? 'belum_siap';
+
+                            // Berkas wajib lengkap untuk menyelesaikan daftar ulang.
+                            $documentsIncomplete = $reRegistration->status !== 'valid' && $applicant?->document_status !== 'valid';
 
                             $canValidate = $invoice
                                 && $isFullyPaid
+                                && ! $documentsIncomplete
                                 && $reRegistration->status !== 'valid';
 
                             $canReadySync = $reRegistration->status === 'valid'
@@ -296,248 +306,87 @@
                                 && $validPaidAmount <= 0
                                 && $waitingPaidAmount <= 0
                                 && ! in_array($syncStatus, ['siap_sinkron', 'proses_sinkron', 'sudah_sinkron']);
+
+                            $invoiceLabel = $invoice ? ($invoiceStatusLabels[$invoice->status] ?? str_replace('_', ' ', ucfirst($invoice->status))) : 'Belum ada';
+                            $statusLabel = $statusLabels[$reRegistration->status] ?? $reRegistration->status;
+                            $syncLabel = str_replace('_', ' ', ucfirst($syncStatus));
                         @endphp
 
-                        <tr class="align-top transition hover:bg-slate-50">
-                            <td class="px-5 py-3.5 text-slate-500">{{ $reRegistrations->firstItem() + $loop->index }}</td>
-                            <td class="px-5 py-3.5">
-                                <p class="font-bold text-polmind-blue">
+                        <tr class="transition hover:bg-slate-50">
+                            <td class="px-4 py-3 text-slate-500">{{ $reRegistrations->firstItem() + $loop->index }}</td>
+
+                            <td class="px-4 py-3">
+                                <p class="font-semibold text-slate-800">{{ $applicant?->full_name ?? '-' }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">
                                     {{ $applicant?->registration_number ?? '-' }}
-                                </p>
-
-                                <p class="mt-1 font-semibold text-slate-800">
-                                    {{ $applicant?->full_name ?? '-' }}
-                                </p>
-
-                                <p class="mt-1 text-xs text-slate-500">
-                                    {{ $applicant?->education?->school_name ?? '-' }}
-                                </p>
-
-                                <p class="mt-1 text-xs text-slate-500">
-                                    {{ $applicant?->phone ?? '-' }}
+                                    <span class="ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold {{ \App\Models\RegistrationPath::badgeClass($registrationPath) }}">{{ $applicant?->registration_path_label ?? 'Umum' }}</span>
                                 </p>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-full px-3 py-1 text-xs font-bold {{ \App\Models\RegistrationPath::badgeClass($registrationPath) }}">
-                                    {{ $applicant?->registration_path_label ?? 'Umum' }}
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <p class="font-semibold text-slate-800">{{ $applicant?->enrolled_study_program?->code ?? '-' }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $applicant?->classType?->name ?? '-' }}</p>
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <span class="{{ $badge }} {{ $invoiceStatusClasses[$invoice?->status] ?? 'bg-slate-100 text-slate-600' }}">
+                                    <x-icon :name="$invoiceStatusIcons[$invoice?->status] ?? 'card'" class="h-3.5 w-3.5" stroke-width="2" />
+                                    {{ $invoiceLabel }}
                                 </span>
-                            </td>
-
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-polmind-blue">
-                                    {{ $applicant?->enrolled_study_program?->code ?? '-' }}
-                                </span>
-
-                                <p class="mt-2 text-xs text-slate-500">
-                                    {{ $applicant?->classType?->name ?? '-' }}
-                                </p>
-                            </td>
-
-                            <td class="px-5 py-3.5">
                                 @if($invoice)
-                                    <p class="font-semibold text-slate-800">
-                                        {{ $invoice->invoice_number }}
-                                    </p>
-
-                                    <p class="mt-1 text-xs text-slate-500">
-                                        Total:
-                                        <span class="font-bold text-slate-700">
-                                            Rp{{ number_format($totalAmount, 0, ',', '.') }}
-                                        </span>
-                                    </p>
-
-                                    <span class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $invoiceStatusClasses[$invoice->status] ?? 'bg-slate-100 text-slate-600' }}">
-                                        {{ $invoiceStatusLabels[$invoice->status] ?? str_replace('_', ' ', ucfirst($invoice->status)) }}
-                                    </span>
-                                @else
-                                    <span class="text-xs font-semibold text-slate-500">
-                                        Belum ada invoice
-                                    </span>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $rupiah($totalAmount) }}</p>
                                 @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <div class="w-72 rounded-lg bg-slate-50 p-4">
-                                    <div class="grid grid-cols-2 gap-3 text-xs">
-                                        <div>
-                                            <p class="font-semibold text-slate-500">Valid</p>
-                                            <p class="mt-1 font-bold text-polmind-blue">
-                                                Rp{{ number_format($validPaidAmount, 0, ',', '.') }}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p class="font-semibold text-slate-500">Menunggu</p>
-                                            <p class="mt-1 font-bold text-yellow-700">
-                                                Rp{{ number_format($waitingPaidAmount, 0, ',', '.') }}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p class="font-semibold text-slate-500">Sisa</p>
-                                            <p class="mt-1 font-bold text-red-600">
-                                                Rp{{ number_format($remainingAmount, 0, ',', '.') }}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p class="font-semibold text-slate-500">Progress</p>
-                                            <p class="mt-1 font-bold text-slate-700">
-                                                {{ $progressPercentage }}%
-                                            </p>
-                                        </div>
+                            <td class="px-4 py-3" title="Terbayar {{ $rupiah($validPaidAmount) }} dari {{ $rupiah($totalAmount) }}">
+                                <div class="flex items-center gap-2">
+                                    <div class="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
+                                        <div class="h-full rounded-full {{ $isFullyPaid ? 'bg-green-600' : 'bg-polmind-blue' }}" style="width: {{ $progressPercentage }}%"></div>
                                     </div>
-
-                                    <div class="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
-                                        <div class="h-full rounded-full {{ $isFullyPaid ? 'bg-green-600' : 'bg-polmind-blue' }}"
-                                             style="width: {{ $progressPercentage }}%"></div>
-                                    </div>
-
-                                    @if($isFullyPaid)
-                                        <p class="mt-3 rounded-lg bg-green-50 p-3 text-xs font-semibold text-green-700">
-                                            Pembayaran valid sudah lunas.
-                                        </p>
-                                    @elseif($waitingPaidAmount > 0)
-                                        <p class="mt-3 rounded-lg bg-yellow-50 p-3 text-xs font-semibold text-yellow-700">
-                                            Masih ada pembayaran menunggu verifikasi.
-                                        </p>
-                                    @else
-                                        <p class="mt-3 rounded-lg bg-blue-50 p-3 text-xs font-semibold text-polmind-blue">
-                                            Menunggu pelunasan daftar ulang.
-                                        </p>
+                                    <span class="text-xs font-semibold text-slate-700">{{ $progressPercentage }}%</span>
+                                    @if($waitingPaidAmount > 0)
+                                        <span class="text-yellow-700" title="{{ $rupiah($waitingPaidAmount) }} menunggu verifikasi">
+                                            <x-icon name="clock" class="h-4 w-4" stroke-width="2" />
+                                            <span class="sr-only">Ada pembayaran menunggu verifikasi</span>
+                                        </span>
                                     @endif
                                 </div>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                @if($payments->count())
-                                    <div class="max-h-48 w-72 space-y-3 overflow-y-auto pr-1">
-                                        @foreach($payments as $payment)
-                                            @php
-                                                $paymentBadgeClass = match ($payment->status) {
-                                                    'valid' => 'bg-green-100 text-green-700',
-                                                    'waiting_verification' => 'bg-yellow-100 text-yellow-700',
-                                                    'rejected' => 'bg-red-100 text-red-700',
-                                                    default => 'bg-slate-100 text-slate-600',
-                                                };
-
-                                                $paymentLabel = match ($payment->status) {
-                                                    'valid' => 'Valid',
-                                                    'waiting_verification' => 'Menunggu',
-                                                    'rejected' => 'Ditolak',
-                                                    default => str_replace('_', ' ', ucfirst($payment->status)),
-                                                };
-
-                                                $proofUrl = $payment->proof_file_path
-                                                    ? route('admin.payments.proof', $payment)
-                                                    : null;
-                                            @endphp
-
-                                            <div class="rounded-lg border border-slate-200 bg-white p-3">
-                                                <div class="flex items-start justify-between gap-3">
-                                                    <div>
-                                                        <p class="text-xs font-bold text-polmind-blue">
-                                                            {{ $payment->payment_number }}
-                                                        </p>
-
-                                                        <p class="mt-1 text-xs text-slate-500">
-                                                            {{ $payment->sender_name ?? '-' }} · {{ $payment->sender_bank ?? '-' }}
-                                                        </p>
-
-                                                        <p class="mt-1 text-sm font-bold text-slate-800">
-                                                            Rp{{ number_format($payment->amount, 0, ',', '.') }}
-                                                        </p>
-                                                    </div>
-
-                                                    <span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $paymentBadgeClass }}">
-                                                        {{ $paymentLabel }}
-                                                    </span>
-                                                </div>
-
-                                                <div class="mt-2 flex items-center justify-between gap-2">
-                                                    <p class="text-[11px] text-slate-500">
-                                                        {{ $payment->transfer_date?->format('d/m/Y') ?? '-' }}
-                                                    </p>
-
-                                                    @if($proofUrl)
-                                                        <a href="{{ $proofUrl }}"
-                                                           @click.prevent="$store.preview.show($el.href, @js(basename($payment->proof_file_path)))"
-                                                           class="text-[11px] font-bold text-polmind-blue hover:underline">
-                                                            Bukti
-                                                        </a>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <span class="text-xs font-semibold text-slate-500">
-                                        Belum ada pembayaran
+                            <td class="whitespace-nowrap px-4 py-3">
+                                <span class="{{ $badge }} {{ $statusClasses[$reRegistration->status] ?? 'bg-slate-100 text-slate-600' }}" title="{{ $statusLabel }}">
+                                    <x-icon :name="$statusIcons[$reRegistration->status] ?? 'clock'" class="h-3.5 w-3.5" stroke-width="2" />
+                                    {{ $statusShortLabels[$reRegistration->status] ?? $statusLabel }}
+                                </span>
+                                @if($documentsIncomplete)
+                                    <span class="{{ $badge }} ml-1 bg-orange-100 text-orange-800" title="Berkas wajib belum lengkap atau belum diverifikasi. Daftar ulang baru selesai setelah berkas valid.">
+                                        <x-icon name="document-text" class="h-3.5 w-3.5" stroke-width="2" />
+                                        Berkas
                                     </span>
                                 @endif
+                                @if($reRegistration->status !== 'valid' && $reRegistration->deadline_date)
+                                    <p class="mt-1 text-xs text-slate-500">s.d. {{ $reRegistration->deadline_date->format('d/m/Y') }}</p>
+                                @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $statusClasses[$reRegistration->status] ?? 'bg-slate-100 text-slate-600' }}">
-                                    {{ $statusLabels[$reRegistration->status] ?? $reRegistration->status }}
+                            <td class="px-4 py-3">
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-full {{ $syncStatusClasses[$syncStatus] ?? 'bg-slate-100 text-slate-600' }}" title="Sync SIAKAD: {{ $syncLabel }}">
+                                    <x-icon :name="$syncStatusIcons[$syncStatus] ?? 'sync'" class="h-4 w-4" stroke-width="2" />
+                                    <span class="sr-only">{{ $syncLabel }}</span>
                                 </span>
-
-                                @if($reRegistration->validated_at)
-                                    <p class="mt-2 text-xs text-slate-500">
-                                        Validasi: {{ $reRegistration->validated_at->format('d/m/Y H:i') }}
-                                    </p>
-                                @endif
-
-                                @if($reRegistration->deadline_date)
-                                    <p class="mt-1 text-xs text-slate-500">
-                                        Deadline: {{ $reRegistration->deadline_date->format('d/m/Y') }}
-                                    </p>
-                                @endif
-
-                                @if($reRegistration->admin_note)
-                                    <div class="mt-3 max-w-64 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-700">
-                                        <p class="font-bold">Catatan Admin</p>
-                                        <p class="mt-1">{{ $reRegistration->admin_note }}</p>
-                                    </div>
-                                @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $syncStatusClasses[$syncStatus] ?? 'bg-slate-100 text-slate-600' }}">
-                                    {{ str_replace('_', ' ', ucfirst($syncStatus)) }}
-                                </span>
-
-                                @if($reRegistration->ready_sync_at)
-                                    <p class="mt-2 text-xs text-slate-500">
-                                        {{ $reRegistration->ready_sync_at->format('d/m/Y H:i') }}
-                                    </p>
-                                @endif
-
-                                @if($applicant?->nim)
-                                    <p class="mt-2 text-xs font-bold text-green-700">
-                                        NIM: {{ $applicant->nim }}
-                                    </p>
-                                @endif
-                            </td>
-
-                            <td class="px-5 py-3.5">
-                                <div class="flex justify-end gap-2">
-                                    <a href="{{ url('/admin/applicants/' . $applicant?->registration_number) }}"
-                                       class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                                        Detail
-                                    </a>
-
+                            <td class="px-4 py-3">
+                                <div class="flex justify-end gap-1.5">
                                     @if($canValidate)
                                         <form action="{{ route('admin.re-registrations.validate', $reRegistration) }}"
                                               method="POST"
                                               onsubmit="return confirm('Validasi daftar ulang ini? Data akan siap sinkron ke SIAKAD.')">
                                             @csrf
                                             @method('PATCH')
-
-                                            <button type="submit"
-                                                    class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-green-700">
-                                                Valid DU
+                                            <button type="submit" title="Validasi daftar ulang" aria-label="Validasi daftar ulang"
+                                                    class="{{ $action }} border-green-600 bg-green-600 text-white hover:bg-green-700">
+                                                <x-icon name="check-mark" class="h-4 w-4" stroke-width="2" />
                                             </button>
                                         </form>
                                     @endif
@@ -548,62 +397,109 @@
                                               onsubmit="return confirm('Tandai siap sinkron ke SIAKAD?')">
                                             @csrf
                                             @method('PATCH')
-
-                                            <button type="submit"
-                                                    class="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-purple-700">
-                                                Siap Sync
+                                            <button type="submit" title="Tandai siap sinkron" aria-label="Tandai siap sinkron"
+                                                    class="{{ $action }} border-purple-600 bg-purple-600 text-white hover:bg-purple-700">
+                                                <x-icon name="sync" class="h-4 w-4" stroke-width="2" />
                                             </button>
                                         </form>
                                     @endif
 
                                     @if($canReject)
-                                        <button type="button"
-                                                onclick="document.getElementById('reject-rereg-form-{{ $reRegistration->id }}').classList.toggle('hidden')"
-                                                class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700">
-                                            Tolak
+                                        <button type="button" title="Tolak daftar ulang" aria-label="Tolak daftar ulang"
+                                                @click="rejectRow = rejectRow === {{ $rowId }} ? null : {{ $rowId }}"
+                                                class="{{ $action }} border-red-200 text-red-600 hover:bg-red-50">
+                                            <x-icon name="close" class="h-4 w-4" stroke-width="2" />
                                         </button>
                                     @endif
 
-                                    @if(! $canValidate && ! $canReadySync && ! $canReject)
-                                        <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
-                                            Tidak Ada Aksi
-                                        </span>
+                                    @if($canOpenApplicant && $applicant)
+                                        <a href="{{ route('admin.applicants.show', $applicant->registration_number) }}" title="Detail camaba" aria-label="Detail camaba"
+                                           class="{{ $action }} border-slate-300 text-slate-600 hover:bg-slate-50">
+                                            <x-icon name="eye" class="h-4 w-4" stroke-width="2" />
+                                        </a>
                                     @endif
-                                </div>
 
-                                @if($canReject)
-                                    <form id="reject-rereg-form-{{ $reRegistration->id }}"
-                                          action="{{ route('admin.re-registrations.reject', $reRegistration) }}"
-                                          method="POST"
-                                          class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3">
+                                    <button type="button" title="Rincian pembayaran" aria-label="Rincian pembayaran"
+                                            @click="openRow = openRow === {{ $rowId }} ? null : {{ $rowId }}"
+                                            :aria-expanded="openRow === {{ $rowId }}"
+                                            class="{{ $action }} border-slate-300 text-slate-600 hover:bg-slate-50">
+                                        <x-icon name="chevron" class="h-4 w-4 transition" ::class="openRow === {{ $rowId }} && 'rotate-180'" stroke-width="2" />
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        @if($canReject)
+                            <tr x-show="rejectRow === {{ $rowId }}" x-cloak class="bg-red-50/60">
+                                <td colspan="8" class="px-4 py-3">
+                                    <form action="{{ route('admin.re-registrations.reject', $reRegistration) }}" method="POST"
+                                          class="flex flex-col gap-2 sm:flex-row sm:items-center">
                                         @csrf
                                         @method('PATCH')
-
-                                        <textarea name="admin_note"
-                                                  rows="3"
-                                                  required
-                                                  placeholder="Tulis alasan penolakan daftar ulang..."
-                                                  class="w-full rounded-lg border border-red-200 px-3 py-2 text-xs outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100">{{ old('admin_note') }}</textarea>
-
-                                        <div class="mt-2 flex justify-end gap-2">
-                                            <button type="button"
-                                                    onclick="document.getElementById('reject-rereg-form-{{ $reRegistration->id }}').classList.add('hidden')"
-                                                    class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
-                                                Batal
-                                            </button>
-
+                                        <input type="text" name="admin_note" required maxlength="1000"
+                                               aria-label="Alasan penolakan daftar ulang"
+                                               placeholder="Alasan penolakan daftar ulang {{ $applicant?->full_name }}"
+                                               class="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-xs outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100">
+                                        <div class="flex shrink-0 gap-2">
+                                            <button type="button" @click="rejectRow = null"
+                                                    class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Batal</button>
                                             <button type="submit"
-                                                    class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white">
-                                                Simpan Tolak
-                                            </button>
+                                                    class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700">Simpan Tolak</button>
                                         </div>
                                     </form>
-                                @endif
+                                </td>
+                            </tr>
+                        @endif
+
+                        <tr x-show="openRow === {{ $rowId }}" x-cloak class="bg-slate-50">
+                            <td colspan="8" class="px-4 py-4">
+                                <div class="grid gap-6 text-xs lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                                    <dl class="grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 gap-y-1.5 text-slate-500 [&_dd]:font-semibold [&_dd]:text-slate-800">
+                                        <dt>Sudah dibayar</dt><dd>{{ $rupiah($validPaidAmount) }}</dd>
+                                        <dt>Menunggu verifikasi</dt><dd>{{ $rupiah($waitingPaidAmount) }}</dd>
+                                        <dt>Sisa tagihan</dt><dd>{{ $rupiah($remainingAmount) }}</dd>
+                                        <dt>Asal sekolah</dt><dd>{{ $applicant?->education?->school_name ?? '-' }}</dd>
+                                        <dt>No. HP</dt><dd>{{ $applicant?->phone ?? '-' }}</dd>
+                                        <dt>NIM</dt><dd>{{ $applicant?->nim ?? 'Belum ada' }}</dd>
+                                        @if($reRegistration->validated_at)
+                                            <dt>{{ $reRegistration->status === 'ditolak' ? 'Ditolak' : 'Divalidasi' }}</dt><dd>{{ $reRegistration->validated_at->format('d/m/Y H:i') }}</dd>
+                                        @endif
+                                        @if($reRegistration->ready_sync_at)
+                                            <dt>Siap sinkron</dt><dd>{{ $reRegistration->ready_sync_at->format('d/m/Y H:i') }}</dd>
+                                        @endif
+                                        @if($reRegistration->admin_note)
+                                            <dt>Catatan admin</dt><dd>{{ $reRegistration->admin_note }}</dd>
+                                        @endif
+                                    </dl>
+
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Riwayat pembayaran</p>
+                                        @if($payments->isEmpty())
+                                            <p class="mt-2 text-slate-500">Belum ada pembayaran.</p>
+                                        @else
+                                            <ul class="mt-2 divide-y divide-slate-200">
+                                                @foreach($payments as $payment)
+                                                    <li class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                                                        <span class="{{ $badge }} {{ $paymentClasses[$payment->status] ?? 'bg-slate-100 text-slate-600' }}">{{ $paymentLabels[$payment->status] ?? str_replace('_', ' ', ucfirst($payment->status)) }}</span>
+                                                        <span class="font-semibold text-slate-800">{{ $rupiah($payment->amount) }}</span>
+                                                        <span class="text-slate-500">{{ $payment->transfer_date?->format('d/m/Y') ?? '-' }}</span>
+                                                        <span class="text-slate-500">{{ $payment->sender_name ?? '-' }} · {{ $payment->sender_bank ?? '-' }}</span>
+                                                        @if($payment->proof_file_path && $canOpenProof)
+                                                            <a href="{{ route('admin.payments.proof', $payment) }}"
+                                                               @click.prevent="$store.preview.show($el.href, @js(basename($payment->proof_file_path)))"
+                                                               class="font-semibold text-polmind-blue hover:underline">Lihat bukti</a>
+                                                        @endif
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-6 py-12 text-center">
+                            <td colspan="8" class="px-6 py-12 text-center">
                                 <p class="text-sm font-semibold text-slate-600">
                                     Data daftar ulang tidak ditemukan.
                                 </p>

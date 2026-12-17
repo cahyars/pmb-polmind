@@ -131,4 +131,28 @@ class SelectionScheduleTest extends TestCase
             ->assertSee('Lab Komputer')
             ->assertDontSee('Dosen Rahasia');
     }
+
+    public function test_admin_assigns_pic_by_user_account_and_syncs_name(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $wave = AdmissionWave::first();
+        $schedule = $wave->selectionSchedules()->first();
+
+        $picRicky = User::factory()->create([
+            'name' => 'Ricky Ramdani, M.Kom.',
+            'role' => 'pic_spmb',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->put(route('admin.spmb.pics.update', $wave), [
+                'pic_user_ids' => [
+                    $schedule->id => [$picRicky->id],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $schedule->refresh();
+        $this->assertTrue($schedule->picUsers->contains($picRicky));
+        $this->assertSame('Ricky Ramdani, M.Kom.', $schedule->pic_name);
+    }
 }

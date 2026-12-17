@@ -15,7 +15,7 @@
 
     $selectionStatus = $applicant->selection_status ?? 'belum_diseleksi';
     $acceptedChoice = $applicant->acceptedChoice();
-    $isReady = $applicant->document_status === 'valid' && $applicant->payment_status === 'valid';
+    $isReady = $applicant->payment_status === 'valid';
 
     $reRegistrationInvoice = $applicant->reRegistrationInvoice;
     $hasReRegistrationActivity = filled($applicant->nim) || ($reRegistrationInvoice
@@ -24,6 +24,10 @@
     $currentDecision = old('decision', match (true) {
         $acceptedChoice !== null => 'diterima_' . $acceptedChoice,
         in_array($selectionStatus, ['cadangan', 'ditolak'], true) => $selectionStatus,
+        $applicant->selection?->pleno_status === 'lolos' && $applicant->selection?->pleno_study_program_id == $applicant->second_study_program_id => 'diterima_2',
+        $applicant->selection?->pleno_status === 'lolos' => 'diterima_1',
+        $applicant->selection?->pleno_status === 'cadangan' => 'cadangan',
+        $applicant->selection?->pleno_status === 'tidak_lolos' => 'ditolak',
         default => null,
     });
 
@@ -101,12 +105,12 @@
                         <p class="mt-2 text-sm text-blue-100">
                             {{ $applicant->education?->school_name ?? '-' }} · {{ $applicant->registration_path_label }}{{ $applicant->achievementLevel ? ' (' . $applicant->achievementLevel->name . ')' : '' }} · {{ $applicant->admissionWave?->name ?? '-' }}
                         </p>
-                        @unless(auth('web')->user()?->isSelectionChair())
+                        @if(auth('web')->user()?->canOpenRoute('admin.applicants.show'))
                             <a href="{{ route('admin.applicants.show', $applicant->registration_number) }}"
                                class="mt-3 inline-flex text-xs font-semibold text-white underline underline-offset-4 hover:text-blue-100">
                                 Lihat data lengkap camaba
                             </a>
-                        @endunless
+                        @endif
                     </div>
                 </div>
             </div>
@@ -128,7 +132,13 @@
                     <p class="text-xs font-semibold text-blue-100">Status Seleksi</p>
                     <p class="mt-2 text-lg font-bold">{{ $selectionLabels[$selectionStatus] ?? $selectionStatus }}</p>
                     <p class="text-xs text-blue-100">
-                        {{ $acceptedChoice ? 'Pilihan ' . $acceptedChoice . ' · ' . $applicant->enrolled_study_program?->code : ($applicant->selection?->decided_by_name ?? 'Belum diputuskan') }}
+                        @if($acceptedChoice)
+                            Pilihan {{ $acceptedChoice }} · {{ $applicant->enrolled_study_program?->code }}
+                        @elseif($applicant->selection?->pleno_status)
+                            Rekomendasi Pleno: {{ ucfirst($applicant->selection->pleno_status) }}{{ $applicant->selection->plenoStudyProgram ? ' (' . $applicant->selection->plenoStudyProgram->code . ')' : '' }}
+                        @else
+                            {{ $applicant->selection?->decided_by_name ?? 'Belum diputuskan' }}
+                        @endif
                     </p>
                 </div>
             </div>
@@ -137,7 +147,7 @@
 
     @unless($isReady)
         <div class="rounded-lg border border-yellow-200 bg-yellow-50 px-5 py-4 text-sm font-semibold text-yellow-800">
-            Camaba belum siap diseleksi. Berkas dan pembayaran pendaftaran harus berstatus valid.
+            Camaba belum siap diseleksi. Pembayaran pendaftaran harus berstatus valid.
         </div>
     @endunless
 
@@ -163,7 +173,7 @@
             <div class="space-y-4 p-6">
                 @forelse($components as $component)
                     <div class="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                        <label for="score-{{ $component->id }}" class="min-w-0">
+                        <label @unless($component->isTextResult()) for="score-{{ $component->id }}" @endunless class="min-w-0">
                             <span class="block font-semibold text-slate-800">
                                 {{ $component->name }}
                                 @unless($component->is_active)
@@ -172,17 +182,25 @@
                             </span>
                             <span class="mt-0.5 block text-xs text-slate-500">Bobot {{ $component->weight }}{{ $component->description ? ' · ' . $component->description : '' }}</span>
                         </label>
-                        <input id="score-{{ $component->id }}"
-                               type="number"
-                               step="0.01"
-                               min="0"
-                               max="100"
-                               name="scores[{{ $component->id }}]"
-                               x-model="scores[{{ $component->id }}]"
-                               value="{{ $scoreInputs[$component->id] }}"
-                               placeholder="0-100"
-                               @disabled(! $isReady)
-                               class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm font-semibold outline-none focus:border-polmind-blue focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50">
+                        @if($component->isTextResult())
+                            @php $result = $applicant->selection?->scores->firstWhere('selection_component_id', $component->id); @endphp
+                            <p class="text-right text-sm font-semibold text-slate-800" title="{{ $result?->notes }}">
+                                {{ $result?->result_text ?? 'Belum ada' }}
+                                <span class="block text-[11px] font-medium text-slate-500">Diisi PIC tes</span>
+                            </p>
+                        @else
+                            <input id="score-{{ $component->id }}"
+                                   type="number"
+                                   step="0.01"
+                                   min="0"
+                                   max="100"
+                                   name="scores[{{ $component->id }}]"
+                                   x-model="scores[{{ $component->id }}]"
+                                   value="{{ $scoreInputs[$component->id] }}"
+                                   placeholder="0-100"
+                                   @disabled(! $isReady)
+                                   class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm font-semibold outline-none focus:border-polmind-blue focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50">
+                        @endif
                     </div>
                 @empty
                     <p class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">

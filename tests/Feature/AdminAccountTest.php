@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Role;
 use App\Models\AdmissionWave;
 use App\Models\Payment;
 use App\Models\RefOption;
@@ -118,5 +119,86 @@ class AdminAccountTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame('Sari Dewi', $operator->refresh()->name);
         $this->assertTrue(password_verify('baru12345', $operator->password));
+    }
+
+    public function test_can_create_pic_spmb_account_and_login(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Admin membuat akun PIC SPMB
+        $response = $this->actingAs($admin, 'web')
+            ->post('/admin/users', [
+                'name' => 'Dosen Penguji',
+                'email' => 'dosen.pic@polmind.ac.id',
+                'roles' => ['pic_spmb'],
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $picUser = User::where('email', 'dosen.pic@polmind.ac.id')->firstOrFail();
+        $this->assertTrue($picUser->isSelectionPic());
+
+        // PIC baru yang belum ditugaskan diarahkan ke penilaian umum
+        auth('web')->logout();
+        $this->post('/admin/login', [
+            'email' => 'dosen.pic@polmind.ac.id',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('admin.pic.index', ['module' => 'pic']));
+
+        // Tugaskan PIC ini ke pos Wawancara
+        $wave = \App\Models\AdmissionWave::first();
+        $comp = \App\Models\SelectionComponent::where('code', 'WAWANCARA')->first();
+        if ($wave && $comp) {
+            $schedule = \App\Models\SelectionSchedule::firstOrCreate(
+                ['admission_wave_id' => $wave->id, 'selection_component_id' => $comp->id],
+                ['test_date' => now()->toDateString()]
+            );
+            $schedule->picUsers()->sync([$picUser->id]);
+
+            // Sekarang dapat mengakses antrean wawancara
+            $this->actingAs($picUser, 'web')
+                ->get(route('admin.pic.interview.index'))
+                ->assertOk();
+        }
+    }
+
+    public function test_multi_role_account_only_opens_pages_of_its_own_roles(): void
+    {
+        $applicant = $this->registerApplicant();
+        $applicant->update(['payment_status' => 'valid']);
+
+        $account = function (array $roles) {
+            $user = User::factory()->create(['role' => $roles[0]]);
+            $user->roles()->sync(Role::whereIn('code', $roles)->pluck('id'));
+
+            return $user;
+        };
+
+        // PIC + Keuangan: halaman kedua peran terbuka, halaman operasional dan seleksi tidak.
+        $picFinance = $account(['pic_spmb', 'keuangan']);
+        $this->actingAs($picFinance, 'web');
+        $this->get(route('admin.payments.index'))->assertOk()->assertSee('SIM Keuangan PMB');
+        $this->get(route('admin.pic.index'))->assertOk();
+        $this->get(route('admin.dashboard'))->assertRedirect(route('admin.portal'));
+        foreach (['admin.applicants.index', 'admin.selections.index', 'admin.nim.index', 'admin.announcements.index', 'admin.users.index'] as $route) {
+            $this->get(route($route))->assertForbidden();
+        }
+        $this->patch(route('admin.selections.decide', $applicant), ['decision' => 'cadangan'])->assertForbidden();
+        $this->delete(route('admin.applicants.destroy', $applicant->registration_number))->assertForbidden();
+        $this->assertSame('belum_diseleksi', $applicant->refresh()->selection_status);
+
+        // Ketua + PIC: menu seleksi terbuka, data camaba dan pembayaran tidak.
+        $this->actingAs($account(['ketua_spmb', 'pic_spmb']), 'web');
+        $this->get(route('admin.selections.index'))->assertOk();
+        $this->get(route('admin.applicants.index'))->assertForbidden();
+        $this->get(route('admin.payments.index'))->assertForbidden();
+
+        // Ketua + Operator tetap mendapat akses operator.
+        $this->actingAs($account(['ketua_spmb', 'operator']), 'web');
+        $this->get(route('admin.applicants.index'))->assertOk();
+        $this->get(route('admin.spmb.pleno.index'))->assertOk();
+        $this->get(route('admin.users.index'))->assertForbidden();
     }
 }

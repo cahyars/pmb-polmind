@@ -19,16 +19,68 @@ class Selection extends Model
         'note',
         'decided_at',
         'decided_by_name',
+        'pleno_status',
+        'pleno_study_program_id',
+        'pleno_notes',
+        'pleno_decided_at',
+        'pleno_decided_by',
     ];
 
     protected $casts = [
         'final_score' => 'decimal:2',
         'decided_at' => 'datetime',
+        'pleno_decided_at' => 'datetime',
+    ];
+
+    public const PLENO_STATUSES = [
+        'lolos' => 'Lolos',
+        'cadangan' => 'Cadangan',
+        'tidak_lolos' => 'Tidak Lolos',
     ];
 
     public function applicant()
     {
         return $this->belongsTo(Applicant::class);
+    }
+
+    /**
+     * Keputusan pleno belum diterapkan: camaba belum pernah diputuskan, atau pleno diubah
+     * setelah keputusan terakhir disimpan.
+     */
+    public function hasPendingPlenoDecision(): bool
+    {
+        return $this->decided_at === null
+            || ($this->pleno_decided_at !== null && $this->pleno_decided_at->gt($this->decided_at));
+    }
+
+    /**
+     * Simpan keputusan pleno. Waktu putusan hanya bergeser jika hasil atau prodinya berubah, sehingga
+     * menyimpan ulang seluruh tabel pleno tidak dianggap sebagai keputusan baru.
+     */
+    public function recordPleno(?string $status, ?int $programId, ?string $notes, ?string $actorName): void
+    {
+        $changed = $status !== ($this->pleno_status ?: null)
+            || $programId !== ($this->pleno_study_program_id ? (int) $this->pleno_study_program_id : null);
+
+        $this->fill([
+            'pleno_status' => $status,
+            'pleno_study_program_id' => $programId,
+            'pleno_notes' => $notes,
+        ]);
+
+        if ($changed) {
+            $this->fill([
+                'pleno_decided_at' => $status ? now() : null,
+                'pleno_decided_by' => $status ? $actorName : null,
+            ]);
+        }
+
+        $this->save();
+    }
+
+    public function plenoStudyProgram()
+    {
+        return $this->belongsTo(StudyProgram::class, 'pleno_study_program_id');
     }
 
     /**
@@ -48,6 +100,9 @@ class Selection extends Model
         $total = 0;
 
         foreach ($scores as $score) {
+            if ($score->score === null || $score->score === '') {
+                continue;
+            }
             $weight = max((int) $score->component?->weight, 0);
             $totalWeight += $weight;
             $total += (float) $score->score * $weight;

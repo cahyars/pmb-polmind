@@ -36,6 +36,11 @@ class AdmissionWave extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(fn (self $wave) => $wave->firstBatch());
+    }
+
     /**
      * Gelombang yang sedang menerima pendaftaran pada Tahun PMB aktif:
      * gelombang yang diaktifkan admin, atau jika tidak ada, gelombang
@@ -88,11 +93,16 @@ class AdmissionWave extends Model
     {
         $testDates = $this->selectionSchedules->pluck('test_date')->filter()->sort()->values();
 
+        // Pengumuman dan daftar ulang bisa berbeda per batch tes; yang ditampilkan rentang seluruhnya.
+        $batches = $this->selectionBatches->each->setRelation('admissionWave', $this);
+        $dates = fn (string $method) => $batches->map(fn (SelectionBatch $batch) => $batch->{$method}())->filter();
+        $announcements = $dates('announcementDate');
+
         return [
             ['label' => 'Pendaftaran', 'value' => self::formatDateRange($this->start_date, $this->end_date)],
             ['label' => 'Seleksi', 'value' => self::formatDateRange($testDates->first(), $testDates->last())],
-            ['label' => 'Pengumuman Seleksi', 'value' => self::formatDateRange($this->announcement_date, null)],
-            ['label' => 'Daftar Ulang', 'value' => self::formatDateRange($this->re_registration_start_date, $this->re_registration_end_date)],
+            ['label' => 'Pengumuman Seleksi', 'value' => self::formatDateRange($announcements->min(), $announcements->max())],
+            ['label' => 'Daftar Ulang', 'value' => self::formatDateRange($dates('reRegistrationStart')->min(), $dates('reRegistrationEnd')->max())],
         ];
     }
 
@@ -114,6 +124,19 @@ class AdmissionWave extends Model
     public function pmbYear()
     {
         return $this->belongsTo(PmbYear::class);
+    }
+
+    public function selectionBatches()
+    {
+        return $this->hasMany(SelectionBatch::class)->orderBy('number');
+    }
+
+    /**
+     * Batch pertama, selalu ada di setiap gelombang.
+     */
+    public function firstBatch(): SelectionBatch
+    {
+        return $this->selectionBatches()->firstOrCreate(['number' => 1], ['name' => 'Batch 1', 'number_start' => 1]);
     }
 
     public function selectionSchedules()

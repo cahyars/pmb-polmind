@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\AdmissionWave;
 use App\Models\Applicant;
+use App\Models\ClassType;
 use App\Models\FollowUp;
 use App\Models\InformationSource;
 use App\Models\Invoice;
+use App\Models\RegistrationPath;
 use App\Models\StudyProgram;
 use App\Services\LoginInfoMessage;
+use App\Services\ReRegistrationInvoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ApplicantController extends Controller
 {
@@ -177,12 +181,16 @@ class ApplicantController extends Controller
             : collect();
 
         $loginPin = LoginInfoMessage::activePin($applicant);
+        $registrationPaths = RegistrationPath::active();
+        $classTypes = ClassType::where('is_active', true)->orderBy('id')->get();
 
         return view('admin.applicants.show', [
             'applicant' => $applicant,
             'installmentRows' => $installmentRows,
             'loginPin' => $loginPin,
             'loginInfoText' => $loginPin ? LoginInfoMessage::text($applicant, $loginPin) : null,
+            'registrationPaths' => $registrationPaths,
+            'classTypes' => $classTypes,
             // Riwayat (Log Aktivitas camaba ini) hanya untuk Admin PMB.
             'activityLogs' => $request->user('web')?->isAdmin()
                 ? ActivityLog::where('applicant_id', $applicant->id)->latest('id')->limit(200)->get()
@@ -293,6 +301,119 @@ class ApplicantController extends Controller
         }
 
         return back()->with('success', 'Biaya formulir ' . $applicant->full_name . ' berhasil dibebaskan. Camaba dapat langsung mengisi biodata.');
+    }
+
+    /**
+     * Pindah jalur pendaftaran dan/atau sistem kuliah (kelas).
+     * Nomor pendaftar tetap dibiarkan seperti awal agar terlihat riwayat pengajuannya.
+     * Tagihan daftar ulang yang belum dibayar ikut disesuaikan dengan jalur barunya.
+     */
+    public function movePath(Request $request, string $registration_number)
+    {
+        $applicant = Applicant::where('registration_number', $registration_number)->firstOrFail();
+
+        $validated = $request->validate([
+            'registration_path' => ['required', 'string', Rule::in(RegistrationPath::active()->pluck('code')->all())],
+            'class_type_id' => ['required', 'integer', Rule::exists('class_types', 'id')->where('is_active', true)],
+            'transfer_note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'registration_path.required' => 'Pilih jalur pendaftaran tujuan.',
+            'registration_path.in' => 'Jalur pendaftaran yang dipilih tidak valid atau tidak aktif.',
+            'class_type_id.required' => 'Pilih sistem kuliah (kelas) tujuan.',
+            'class_type_id.exists' => 'Kelas yang dipilih tidak valid atau tidak aktif.',
+        ]);
+
+        $oldPath = $applicant->registration_path;
+        $oldClassId = $applicant->class_type_id;
+        $newPath = $validated['registration_path'];
+        $newClassId = (int) $validated['class_type_id'];
+
+        $pathChanged = ($oldPath !== $newPath);
+        $classChanged = ($oldClassId !== $newClassId);
+
+        if (! $pathChanged && ! $classChanged) {
+            return back()->with('info', 'Tidak ada perubahan jalur atau kelas yang dipilih.');
+        }
+
+        // Nominal daftar ulang tergantung jalur, jadi jalurnya dikunci setelah ada pembayaran.
+        if ($pathChanged && ReRegistrationInvoice::isLocked($applicant->reRegistrationInvoice)) {
+            return back()->withErrors('Jalur tidak dapat dipindah karena camaba sudah melakukan pembayaran daftar ulang dengan nominal jalur ' . $applicant->registration_path_label . '.');
+        }
+
+        $repriced = DB::transaction(function () use ($applicant, $oldPath, $oldClassId, $newPath, $newClassId, $validated) {
+            $oldClassName = $applicant->classType?->name ?? '-';
+            $oldPathLabel = $applicant->registration_path_label;
+
+            $updateData = [
+                'registration_path' => $newPath,
+                'class_type_id' => $newClassId,
+            ];
+
+            // Jika dipindah keluar dari jalur prestasi, bersihkan achievement_level_id
+            if ($newPath !== 'prestasi' && $applicant->achievement_level_id) {
+                $updateData['achievement_level_id'] = null;
+            }
+
+            // PERHATIKAN: Nomor pendaftar (registration_number) SENGAJA TIDAK DIUBAH
+            // agar riwayat pendaftaran awal camaba tetap terlihat jelas.
+            $applicant->update($updateData);
+
+            $applicant->refresh();
+            $newClassName = $applicant->classType?->name ?? '-';
+            $newPathLabel = $applicant->registration_path_label;
+
+            $changes = [];
+            if ($oldPath !== $newPath) {
+                $changes[] = "Jalur: {$oldPathLabel} -> {$newPathLabel}";
+            }
+            if ($oldClassId !== $newClassId) {
+                $changes[] = "Kelas: {$oldClassName} -> {$newClassName}";
+            }
+
+            $repriced = $oldPath !== $newPath ? ReRegistrationInvoice::reprice($applicant) : null;
+
+            if ($repriced) {
+                $changes[] = 'Tagihan daftar ulang: ' . $this->rupiah($repriced['old']) . ' -> ' . $this->rupiah($repriced['new']);
+            }
+
+            $noteText = 'Pindah jalur/kelas oleh ' . $this->actorName() . ' (' . implode(', ', $changes) . ').';
+            if (! empty($validated['transfer_note'])) {
+                $noteText .= ' Alasan: ' . $validated['transfer_note'];
+            }
+
+            FollowUp::create([
+                'applicant_id' => $applicant->id,
+                'status' => 'sudah_dihubungi',
+                'priority' => 'sedang',
+                'contact_method' => 'direct',
+                'contacted_at' => now(),
+                'note' => $noteText,
+                'officer_name' => $this->actorName(),
+            ]);
+
+            return $repriced;
+        });
+
+        $message = 'Jalur dan sistem kuliah camaba ' . $applicant->full_name . ' berhasil diperbarui.';
+
+        if ($repriced) {
+            $message .= ' Tagihan daftar ulang disesuaikan dari ' . $this->rupiah($repriced['old']) . ' menjadi ' . $this->rupiah($repriced['new']) . '.';
+
+            if ($repriced['installments_removed']) {
+                $message .= ' Skema cicilan lama dihapus, atur ulang jika masih diperlukan.';
+            }
+        }
+
+        if ($pathChanged && $newPath === 'prestasi' && $applicant->selection_status === 'diterima') {
+            $message .= ' Pilih kategori prestasinya di menu Seleksi agar nominal SPI sesuai.';
+        }
+
+        return back()->with('success', $message);
+    }
+
+    private function rupiah(float $amount): string
+    {
+        return 'Rp' . number_format($amount, 0, ',', '.');
     }
 
     /**

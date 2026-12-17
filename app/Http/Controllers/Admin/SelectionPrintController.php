@@ -24,14 +24,14 @@ class SelectionPrintController extends Controller
     public function index(Request $request)
     {
         $data = $this->pickWave($request);
-        $wave = $data['selectedWave'];
+        $batch = $data['selectedBatch'];
 
         return view('admin.spmb.cetak', $data + [
-            'groups' => $wave ? $wave->selectionGroups()->withCount('applicants')->get() : collect(),
+            'groups' => $batch ? $batch->groups()->withCount('applicants')->get() : collect(),
             'studyPrograms' => StudyProgram::orderBy('code')->get(),
-            'generalCount' => $wave ? SelectionGroups::wherePartner(SelectionGroups::participants($wave), false)->count() : 0,
-            'partnerCount' => $wave ? SelectionGroups::wherePartner(SelectionGroups::participants($wave))->count() : 0,
-            'unnumbered' => $wave ? SelectionNumber::eligible($wave)->whereNull('selection_sequence')->count() : 0,
+            'generalCount' => $batch ? SelectionGroups::wherePartner(SelectionGroups::participants($batch), false)->count() : 0,
+            'partnerCount' => $batch ? SelectionGroups::wherePartner(SelectionGroups::participants($batch))->count() : 0,
+            'unnumbered' => $batch ? SelectionNumber::eligible($batch)->whereNull('selection_sequence')->count() : 0,
         ]);
     }
 
@@ -40,28 +40,30 @@ class SelectionPrintController extends Controller
      */
     public function attendance(Request $request)
     {
-        ['selectedWave' => $wave] = $this->pickWave($request);
-        abort_unless($wave, 404);
+        ['selectedWave' => $wave, 'selectedBatch' => $batch, 'batches' => $batches] = $this->pickWave($request);
+        abort_unless($batch, 404);
 
         $validated = $request->validate([
             'jenis' => ['nullable', Rule::in(['umum', 'mitra'])],
-            'kelompok' => ['nullable', Rule::in($wave->selectionGroups()->pluck('id')->all())],
+            'kelompok' => ['nullable', Rule::in($batch->groups()->pluck('id')->all())],
             'kosong' => ['nullable', 'integer', 'min:0', 'max:' . self::MAX_BLANK],
         ]);
 
-        $group = isset($validated['kelompok']) ? $wave->selectionGroups()->find($validated['kelompok']) : null;
+        $group = isset($validated['kelompok']) ? $batch->groups()->find($validated['kelompok']) : null;
         $partner = $group ? $group->is_partner : ($validated['jenis'] ?? 'umum') === 'mitra';
 
-        $query = SelectionGroups::participants($wave)->with(['education', 'admissionWave']);
+        $query = SelectionGroups::participants($batch)->with(['education', 'admissionWave']);
         $applicants = ($group ? $query->where('selection_group_id', $group->id) : SelectionGroups::wherePartner($query, $partner))->get();
 
         return view('print.daftar-hadir', [
             'wave' => $wave,
+            'batch' => $batch,
+            'batches' => $batches,
             'applicants' => $applicants,
             'group' => $group,
             'partner' => $partner,
             'blank' => (int) ($validated['kosong'] ?? 0),
-            'nextSequence' => SelectionNumber::nextSequence($wave, $partner),
+            'nextSequence' => SelectionNumber::nextSequence($batch, $partner),
         ]);
     }
 
@@ -71,18 +73,20 @@ class SelectionPrintController extends Controller
      */
     public function groupSheet(Request $request)
     {
-        ['selectedWave' => $wave] = $this->pickWave($request);
-        abort_unless($wave, 404);
+        ['selectedWave' => $wave, 'selectedBatch' => $batch, 'batches' => $batches] = $this->pickWave($request);
+        abort_unless($batch, 404);
 
         $validated = $request->validate([
             'kosong' => ['nullable', 'integer', 'min:0', 'max:' . self::MAX_BLANK],
         ]);
 
-        $groups = $wave->selectionGroups()->with('components')->get();
-        $participants = SelectionGroups::participants($wave)->with('admissionWave')->get()->groupBy('selection_group_id');
+        $groups = $batch->groups()->with('components')->get();
+        $participants = SelectionGroups::participants($batch)->with('admissionWave')->get()->groupBy('selection_group_id');
 
         return view('print.daftar-kelompok', [
             'wave' => $wave,
+            'batch' => $batch,
+            'batches' => $batches,
             'groups' => $groups,
             'participants' => $participants,
             'components' => SelectionComponent::where('is_active', true)
@@ -91,7 +95,7 @@ class SelectionPrintController extends Controller
                 ->orderBy('name')
                 ->get(),
             'blank' => (int) ($validated['kosong'] ?? 0),
-            'nextSequence' => SelectionNumber::nextSequence($wave, false),
+            'nextSequence' => SelectionNumber::nextSequence($batch, false),
         ]);
     }
 
@@ -101,7 +105,7 @@ class SelectionPrintController extends Controller
      */
     public function cards(Request $request)
     {
-        ['waves' => $waves, 'selectedWave' => $wave] = $this->pickWave($request);
+        ['waves' => $waves, 'selectedWave' => $wave, 'selectedBatch' => $batch, 'batches' => $batches] = $this->pickWave($request);
 
         $validated = $request->validate([
             'kelompok' => ['nullable', 'integer'],
@@ -112,8 +116,8 @@ class SelectionPrintController extends Controller
             'hanya_kosong' => ['nullable', 'boolean'],
         ]);
 
-        $applicants = $wave && ! $request->boolean('hanya_kosong')
-            ? SelectionGroups::participants($wave)
+        $applicants = $batch && ! $request->boolean('hanya_kosong')
+            ? SelectionGroups::participants($batch)
                 ->with(['studyProgram', 'admissionWave', 'pmbYear'])
                 ->when($validated['kelompok'] ?? null, fn ($query, $groupId) => $query->where('selection_group_id', $groupId))
                 ->when($validated['study_program'] ?? null, fn ($query, $programId) => $query->where('study_program_id', $programId))
@@ -129,12 +133,14 @@ class SelectionPrintController extends Controller
             'cards' => $cards,
             'applicantCount' => $applicants->count(),
             'wave' => $wave,
+            'batch' => $batch,
+            'batches' => $batches,
             'waves' => $waves,
-            'groups' => $wave ? $wave->selectionGroups()->get() : collect(),
+            'groups' => $batch ? $batch->groups()->get() : collect(),
             'pmbYear' => $wave?->pmbYear,
             'studyPrograms' => StudyProgram::orderBy('code')->get(),
             'filters' => $validated,
-            'unnumbered' => $wave ? SelectionNumber::eligible($wave)->whereNull('selection_sequence')->count() : 0,
+            'unnumbered' => $batch ? SelectionNumber::eligible($batch)->whereNull('selection_sequence')->count() : 0,
         ]);
     }
 }

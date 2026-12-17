@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\Concerns\PicksAdmissionWave;
 use App\Http\Controllers\Controller;
 use App\Models\AdmissionWave;
 use App\Models\Applicant;
+use App\Models\SelectionBatch;
 use App\Models\SelectionComponent;
 use App\Models\SelectionGroup;
 use App\Services\SelectionGroups;
@@ -24,7 +25,7 @@ class SelectionGroupController extends Controller
     public function index(Request $request)
     {
         $data = $this->pickWave($request);
-        $wave = $data['selectedWave'];
+        $batch = $data['selectedBatch'];
 
         $filters = $request->validate([
             'kelompok' => ['nullable', 'string', 'max:20'],
@@ -32,12 +33,12 @@ class SelectionGroupController extends Controller
             'keyword' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $groups = $wave
-            ? $wave->selectionGroups()->with('components')->withCount('applicants')->get()
+        $groups = $batch
+            ? $batch->groups()->with('components')->withCount('applicants')->get()
             : collect();
 
-        $participants = $wave
-            ? SelectionGroups::participants($wave)
+        $participants = $batch
+            ? SelectionGroups::participants($batch)
                 ->with(['studyProgram', 'admissionWave', 'education', 'selectionGroup'])
                 ->when($filters['kelompok'] ?? null, fn ($query, $group) => $group === 'belum'
                     ? $query->whereNull('selection_group_id')
@@ -51,36 +52,39 @@ class SelectionGroupController extends Controller
             'groups' => $groups,
             'participants' => $participants,
             'filters' => $filters,
-            'totalParticipants' => $wave ? SelectionGroups::participants($wave)->count() : 0,
-            'ungrouped' => $wave ? SelectionGroups::participants($wave)->whereNull('selection_group_id')->count() : 0,
-            'partnerCount' => $wave ? SelectionGroups::wherePartner(SelectionGroups::participants($wave))->count() : 0,
-            'unnumbered' => $wave ? SelectionNumber::eligible($wave)->whereNull('selection_sequence')->count() : 0,
+            'totalParticipants' => $batch ? SelectionGroups::participants($batch)->count() : 0,
+            'ungrouped' => $batch ? SelectionGroups::participants($batch)->whereNull('selection_group_id')->count() : 0,
+            'partnerCount' => $batch ? SelectionGroups::wherePartner(SelectionGroups::participants($batch))->count() : 0,
+            'unnumbered' => $batch ? SelectionNumber::eligible($batch)->whereNull('selection_sequence')->count() : 0,
             'selectionComponents' => SelectionComponent::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
         ]);
     }
 
-    public function createDefaults(AdmissionWave $admissionWave)
+    public function createDefaults(Request $request, AdmissionWave $admissionWave)
     {
-        if ($admissionWave->selectionGroups()->exists()) {
-            return $this->back($admissionWave)->withErrors('Kelompok ' . $admissionWave->name . ' sudah ada.');
+        $batch = $this->batchFor($request, $admissionWave);
+
+        if ($batch->groups()->exists()) {
+            return $this->back($batch)->withErrors('Kelompok ' . $this->batchLabel($batch) . ' sudah ada.');
         }
 
-        SelectionGroups::createDefaults($admissionWave);
+        SelectionGroups::createDefaults($batch);
 
-        return $this->back($admissionWave)->with('success', 'Kelompok 1-' . SelectionGroups::DEFAULT_GROUPS . ' dan Kelompok Mitra dibuat untuk ' . $admissionWave->name . '.');
+        return $this->back($batch)->with('success', 'Kelompok 1-' . SelectionGroups::DEFAULT_GROUPS . ' dan Kelompok Mitra dibuat untuk ' . $this->batchLabel($batch) . '.');
     }
 
     public function store(Request $request, AdmissionWave $admissionWave)
     {
+        $batch = $this->batchFor($request, $admissionWave);
         $validated = $this->validateGroup($request);
 
-        DB::transaction(function () use ($admissionWave, $validated) {
-            $admissionWave->selectionGroups()
-                ->create(collect($validated)->except('components')->all())
+        DB::transaction(function () use ($batch, $validated) {
+            $batch->groups()
+                ->create(['admission_wave_id' => $batch->admission_wave_id] + collect($validated)->except('components')->all())
                 ->components()->sync($validated['components'] ?? []);
         });
 
-        return $this->back($admissionWave)->with('success', $validated['name'] . ' berhasil ditambahkan.');
+        return $this->back($batch)->with('success', $validated['name'] . ' berhasil ditambahkan.');
     }
 
     public function update(Request $request, SelectionGroup $selectionGroup)
@@ -92,12 +96,12 @@ class SelectionGroupController extends Controller
             $selectionGroup->components()->sync($validated['components'] ?? []);
         });
 
-        return $this->back($selectionGroup->admissionWave)->with('success', $selectionGroup->name . ' berhasil diperbarui.');
+        return $this->back($selectionGroup->batch)->with('success', $selectionGroup->name . ' berhasil diperbarui.');
     }
 
     public function destroy(SelectionGroup $selectionGroup)
     {
-        $wave = $selectionGroup->admissionWave;
+        $batch = $selectionGroup->batch;
         $members = $selectionGroup->applicants()->count();
 
         // Per model agar anggota yang dilepas tercatat di Log Aktivitas.
@@ -106,7 +110,7 @@ class SelectionGroupController extends Controller
             $selectionGroup->delete();
         });
 
-        return $this->back($wave)->with('success', $selectionGroup->name . ' dihapus' . ($members ? '; ' . $members . ' peserta kembali belum berkelompok.' : '.'));
+        return $this->back($batch)->with('success', $selectionGroup->name . ' dihapus' . ($members ? '; ' . $members . ' peserta kembali belum berkelompok.' : '.'));
     }
 
     /**
@@ -114,16 +118,17 @@ class SelectionGroupController extends Controller
      */
     public function distribute(Request $request, AdmissionWave $admissionWave)
     {
+        $batch = $this->batchFor($request, $admissionWave);
         $validated = $request->validate(['mode' => ['required', Rule::in(['semua', 'belum'])]]);
 
-        if (! $admissionWave->selectionGroups()->where('is_partner', false)->exists()) {
-            return $this->back($admissionWave)->withErrors('Buat minimal satu kelompok umum terlebih dahulu.');
+        if (! $batch->groups()->where('is_partner', false)->exists()) {
+            return $this->back($batch)->withErrors('Buat minimal satu kelompok umum terlebih dahulu.');
         }
 
-        $moved = SelectionGroups::distribute($admissionWave, $validated['mode'] === 'semua');
+        $moved = SelectionGroups::distribute($batch, $validated['mode'] === 'semua');
 
-        return $this->back($admissionWave)->with('success', $moved
-            ? $moved . ' peserta ' . $admissionWave->name . ' dimasukkan ke kelompok.'
+        return $this->back($batch)->with('success', $moved
+            ? $moved . ' peserta ' . $this->batchLabel($batch) . ' dimasukkan ke kelompok.'
             : 'Tidak ada peserta yang perlu dipindahkan.');
     }
 
@@ -132,10 +137,11 @@ class SelectionGroupController extends Controller
      */
     public function move(Request $request, AdmissionWave $admissionWave)
     {
+        $batch = $this->batchFor($request, $admissionWave);
         $validated = $request->validate([
             'applicants' => ['required', 'array'],
             'applicants.*' => ['integer'],
-            'target' => ['required', Rule::in(['none', ...$admissionWave->selectionGroups()->pluck('id')->map(fn ($id) => (string) $id)])],
+            'target' => ['required', Rule::in(['none', ...$batch->groups()->pluck('id')->map(fn ($id) => (string) $id)])],
         ], [
             'applicants.required' => 'Centang peserta yang akan dipindahkan.',
             'target.required' => 'Pilih kelompok tujuan.',
@@ -143,7 +149,7 @@ class SelectionGroupController extends Controller
 
         $groupId = $validated['target'] === 'none' ? null : (int) $validated['target'];
 
-        $applicants = Applicant::where('admission_wave_id', $admissionWave->id)
+        $applicants = Applicant::where('selection_batch_id', $batch->id)
             ->whereKey($validated['applicants'])
             ->get()
             ->filter(fn (Applicant $applicant) => $applicant->selection_group_id !== $groupId);
@@ -152,7 +158,7 @@ class SelectionGroupController extends Controller
 
         $target = $groupId ? SelectionGroup::find($groupId)->name : 'belum berkelompok';
 
-        return $this->back($admissionWave, $request->only('kelompok', 'jenis', 'keyword'))
+        return $this->back($batch, $request->only('kelompok', 'jenis', 'keyword'))
             ->with('success', $applicants->count() . ' peserta dipindahkan ke ' . $target . '.');
     }
 
@@ -173,8 +179,8 @@ class SelectionGroupController extends Controller
         return $validated;
     }
 
-    private function back(?AdmissionWave $wave, array $query = [])
+    private function back(SelectionBatch $batch, array $query = [])
     {
-        return redirect()->route('admin.spmb.groups.index', ['gelombang' => $wave?->id] + array_filter($query));
+        return redirect()->route('admin.spmb.groups.index', $this->batchQuery($batch) + array_filter($query));
     }
 }

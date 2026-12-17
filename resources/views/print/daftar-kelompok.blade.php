@@ -1,7 +1,7 @@
 @extends('layouts.print')
 
 @section('title', 'Daftar Kelompok Peserta ' . $wave->name)
-@section('back_url', route('admin.spmb.prints.index', ['gelombang' => $wave->id]))
+@section('back_url', route('admin.spmb.prints.index', ['gelombang' => $wave->id, 'batch' => $batch->id]))
 
 @section('content')
 @php
@@ -80,7 +80,7 @@
             <div class="dk-head">
                 <img src="{{ asset('images/logo-polmind.png') }}" alt="Politeknik Mitra Industri">
                 <div>
-                    <p class="dk-title">Pembagian Kelompok Peserta<br>Seleksi Penerimaan Mahasiswa Baru<br>{{ $academicYear }}</p>
+                    <p class="dk-title">Pembagian Kelompok Peserta<br>Seleksi Penerimaan Mahasiswa Baru<br>{{ $academicYear }}{{ $batches->count() > 1 ? ' · ' . $batch->name : '' }}</p>
                     @if($sheet === 'partner')
                         <p class="dk-sub">Peserta SMK Mitra Industri &amp; SMK Ananda Mitra Industri</p>
                     @endif

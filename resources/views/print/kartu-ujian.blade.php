@@ -6,7 +6,9 @@
 @section('content')
 @php
     $wave = $applicant->admissionWave;
-    $schedules = $wave?->selectionSchedules ?? collect();
+    $batch = $applicant->testBatch();
+    $hasBatches = ($wave?->selectionBatches->count() ?? 0) > 1;
+    $schedules = $batch?->schedules ?? collect();
     $program = fn ($studyProgram) => $studyProgram ? $studyProgram->degree . ' - ' . $studyProgram->name : '-';
 
     $rows = [
@@ -27,7 +29,7 @@
 @include('print.partials.letterhead', ['pmbYear' => $applicant->pmbYear])
 
 <h1 class="mt-6 text-center text-lg font-black uppercase tracking-wider text-slate-900">Kartu Peserta Ujian Seleksi</h1>
-<p class="text-center text-sm text-slate-600">{{ $applicant->pmbYear?->name }} · {{ $wave?->name }}</p>
+<p class="text-center text-sm text-slate-600">{{ $applicant->pmbYear?->name }} · {{ $wave?->name }}{{ $hasBatches && $batch ? ' · ' . $batch->name : '' }}</p>
 
 <section class="mt-6 flex gap-6">
     <div class="flex h-[40mm] w-[30mm] shrink-0 items-center justify-center overflow-hidden border border-slate-400 bg-slate-50">
@@ -55,7 +57,7 @@
     <h2 class="text-sm font-black uppercase tracking-wide text-polmind-blue">Jadwal Ujian Seleksi</h2>
 
     @if($schedules->isEmpty())
-        <p class="mt-3 border border-slate-300 p-4 text-sm text-slate-600">Jadwal tes belum diumumkan. Pantau menu Status Seleksi di dashboard camaba.</p>
+        <p class="mt-3 border border-slate-300 p-4 text-sm text-slate-600">{{ $batch ? 'Jadwal tes belum diumumkan.' : 'Anda belum dijadwalkan di batch tes mana pun.' }} Pantau menu Status Seleksi di dashboard camaba.</p>
     @else
         <table class="mt-3 w-full border-collapse text-sm">
             <thead>

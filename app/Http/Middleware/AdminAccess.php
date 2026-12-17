@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Akun yang dinonaktifkan langsung keluar dari panel. Dengan parameter "admin",
- * halaman hanya terbuka untuk Admin PMB (bukan operator); dengan "spmb", untuk
- * Admin PMB dan Ketua SPMB. Ketua SPMB hanya dapat membuka menu Seleksi.
+ * Pengamanan akses panel admin & modul:
+ * - Menendang akun non-aktif
+ * - Membatasi akses per modul sesuai role akun
+ * - Mendukung role admin, operator, ketua_spmb, pic_spmb, dan keuangan
  */
 class AdminAccess
 {
@@ -27,14 +28,16 @@ class AdminAccess
             return redirect()->route('admin.login')->withErrors('Akun Anda dinonaktifkan. Hubungi Admin PMB.');
         }
 
-        if ($user?->isSelectionChair() && ! $request->routeIs(...User::SELECTION_CHAIR_ROUTES)) {
+        // Akun multi-peran hanya mendapat gabungan halaman dari peran-perannya, tidak lebih.
+        if ($user && ! $user->canOpenRoute((string) $request->route()?->getName())) {
             if ($request->routeIs('admin.dashboard')) {
-                return redirect()->route('admin.spmb.groups.index');
+                return redirect()->to($this->homeFor($user));
             }
 
-            abort(403, 'Akun Ketua SPMB hanya dapat membuka menu Seleksi.');
+            abort(403, 'Akun ' . $user->role_label . ' tidak memiliki akses ke halaman ini.');
         }
 
+        // Pengecekan parameter role middleware
         if ($role === 'admin' && ! $user?->isAdmin()) {
             abort(403, 'Halaman ini hanya dapat diakses Admin PMB.');
         }
@@ -43,6 +46,27 @@ class AdminAccess
             abort(403, 'Halaman ini hanya dapat diakses Admin PMB dan Ketua SPMB.');
         }
 
+        if ($role === 'pic' && ! $user?->isAdmin() && ! $user?->isSelectionChair() && ! $user?->isSelectionPic()) {
+            abort(403, 'Halaman ini hanya dapat diakses oleh PIC Tes SPMB.');
+        }
+
+        if ($role === 'keuangan' && ! $user?->isAdmin() && ! $user?->isFinance()) {
+            abort(403, 'Halaman ini hanya dapat diakses oleh Keuangan PMB.');
+        }
+
         return $next($request);
+    }
+
+    /**
+     * Halaman awal akun tanpa akses dashboard PMB.
+     */
+    private function homeFor(User $user): string
+    {
+        return match (true) {
+            $user->isExclusively('ketua_spmb') => route('admin.spmb.groups.index'),
+            $user->isExclusively('pic_spmb') => route('admin.pic.index'),
+            $user->isExclusively('keuangan') => route('admin.keuangan.dashboard'),
+            default => route('admin.portal'),
+        };
     }
 }

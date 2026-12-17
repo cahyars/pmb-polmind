@@ -32,7 +32,14 @@ use App\Http\Controllers\Admin\FollowUpController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\SelectionScheduleController;
+use App\Http\Controllers\Admin\SelectionBatchController;
+use App\Http\Controllers\Admin\SelectionPlenoController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\PortalController;
+use App\Http\Controllers\Admin\PicScoreController;
+use App\Http\Controllers\Admin\PicInterviewController;
+use App\Http\Controllers\Admin\FinanceDashboardController;
+use App\Http\Controllers\Admin\SystemDashboardController;
 use App\Http\Controllers\Auth\CamabaAuthController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\SchoolController;
@@ -136,8 +143,41 @@ Route::prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::class, SelectAdminPmbYear::class])->group(function () {
+    Route::get('/portal', [PortalController::class, 'index'])->name('portal');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
     Route::post('/pmb-year', [AdminAuthController::class, 'selectPmbYear'])->name('pmb-year.select');
+
+    // Modul Penilaian PIC SPMB
+    Route::prefix('pic')->name('pic.')->middleware(AdminAccess::class . ':pic')->group(function () {
+        Route::get('/', [PicScoreController::class, 'hub'])->name('hub');
+        Route::get('/pilih-tes', [PicScoreController::class, 'hub'])->name('hub.choice');
+        Route::get('/penilaian', [PicScoreController::class, 'index'])->name('index');
+        Route::post('/penilaian', [PicScoreController::class, 'updateScores'])->name('scores.update');
+        Route::get('/template', [PicScoreController::class, 'downloadTemplate'])->name('template');
+        Route::post('/import-preview', [PicScoreController::class, 'previewImport'])->name('import.preview');
+        Route::post('/import-confirm', [PicScoreController::class, 'confirmImport'])->name('import.confirm');
+
+        // Sub-modul Khusus Wawancara (Live Shared Queue & Monitoring Ruang 1 & 2)
+        Route::prefix('wawancara')->name('interview.')->group(function () {
+            Route::get('/', [PicInterviewController::class, 'index'])->name('index');
+            Route::get('/cetak-a3', [PicInterviewController::class, 'printA3'])->name('print-a3');
+            Route::get('/poll', [PicInterviewController::class, 'poll'])->name('poll');
+            Route::get('/nilai-hr', [PicInterviewController::class, 'hrScores'])->name('hr-scores');
+            Route::post('/nilai-hr', [PicInterviewController::class, 'updateHrScores'])->name('hr-scores.update');
+            Route::get('/nilai-hr/template', [PicInterviewController::class, 'hrTemplate'])->name('hr-scores.template');
+            Route::post('/nilai-hr/import-preview', [PicInterviewController::class, 'previewHrImport'])->name('hr-scores.import.preview');
+            Route::post('/nilai-hr/import', [PicInterviewController::class, 'confirmHrImport'])->name('hr-scores.import.confirm');
+            Route::post('/{applicant}/start', [PicInterviewController::class, 'start'])->name('start');
+            Route::get('/{applicant}/sheet', [PicInterviewController::class, 'sheet'])->name('sheet');
+            Route::put('/{applicant}', [PicInterviewController::class, 'update'])->name('update');
+            Route::post('/{applicant}/reset', [PicInterviewController::class, 'reset'])->name('reset');
+        });
+    });
+
+    // Modul Keuangan PMB
+    Route::prefix('keuangan')->name('keuangan.')->middleware(AdminAccess::class . ':keuangan')->group(function () {
+        Route::get('/dashboard', [FinanceDashboardController::class, 'index'])->name('dashboard');
+    });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/notifications', [NotificationController::class, 'index'])->middleware('throttle:60,1')->name('notifications.index');
@@ -154,6 +194,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
     Route::patch('/applicants/{registration_number}/reset-password', [ApplicantController::class, 'resetPassword'])->middleware('throttle:20,1')->name('applicants.reset-password');
     Route::post('/applicants/{registration_number}/login-info', [ApplicantController::class, 'sendLoginInfo'])->name('applicants.login-info');
     Route::patch('/applicants/{registration_number}/waive-registration-fee', [ApplicantController::class, 'waiveRegistrationFee'])->name('applicants.waive-registration-fee');
+    Route::patch('/applicants/{registration_number}/move-path', [ApplicantController::class, 'movePath'])->name('applicants.move-path');
 
     Route::get('/documents', [DocumentVerificationController::class, 'index'])->name('documents.index');
     Route::get('/documents/{document}/file', [AdminFileController::class, 'document'])->name('documents.file');
@@ -199,6 +240,20 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
             Route::put('/gelombang/{admissionWave}/pengumuman', [SelectionScheduleController::class, 'updateTimeline'])->name('schedules.timeline');
             Route::get('/pic-tes', [SelectionScheduleController::class, 'pics'])->name('pics.index');
             Route::put('/gelombang/{admissionWave}/pic-tes', [SelectionScheduleController::class, 'updatePics'])->name('pics.update');
+
+            // Batch tes dalam satu gelombang, kehadiran peserta, dan tes susulan.
+            Route::get('/batch', [SelectionBatchController::class, 'index'])->name('batches.index');
+            Route::post('/gelombang/{admissionWave}/batch', [SelectionBatchController::class, 'store'])->name('batches.store');
+            Route::patch('/gelombang/{admissionWave}/batch/pindah', [SelectionBatchController::class, 'move'])->name('batches.move');
+            Route::put('/batch/{selectionBatch}', [SelectionBatchController::class, 'update'])->name('batches.update');
+            Route::delete('/batch/{selectionBatch}', [SelectionBatchController::class, 'destroy'])->name('batches.destroy');
+            Route::patch('/batch/{selectionBatch}/kehadiran', [SelectionBatchController::class, 'attendance'])->name('batches.attendance');
+
+            // Sidang Pleno Seleksi Masuk (SPMB)
+            Route::get('/pleno', [SelectionPlenoController::class, 'index'])->name('pleno.index');
+            Route::post('/pleno/update-batch', [SelectionPlenoController::class, 'updateBatch'])->name('pleno.update-batch');
+            Route::patch('/pleno/{selection}', [SelectionPlenoController::class, 'update'])->name('pleno.update');
+            Route::get('/pleno/export', [SelectionPlenoController::class, 'export'])->name('pleno.export');
         });
 
         Route::get('/nomor-peserta', [SelectionNumberController::class, 'index'])->name('numbers.index');
@@ -220,6 +275,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
     });
 
     Route::get('/selections', [SelectionController::class, 'index'])->name('selections.index');
+    Route::post('/selections/sync-pleno', [SelectionController::class, 'syncFromPleno'])->name('selections.sync-pleno');
     Route::get('/selections/{registration_number}', [SelectionController::class, 'show'])->name('selections.show');
     Route::patch('/selections/{applicant}/scores', [SelectionController::class, 'saveScores'])->name('selections.scores');
     Route::patch('/selections/{applicant}/decision', [SelectionController::class, 'decide'])->name('selections.decide');
@@ -256,6 +312,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
 
     // Hanya Admin PMB: Master Data, token API SIAKAD, dan kelola akun.
     Route::middleware(AdminAccess::class . ':admin')->group(function () {
+        Route::get('/system/dashboard', [SystemDashboardController::class, 'index'])->name('system.dashboard');
         Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data.index');
         Route::get('/master-data/{section}', [MasterDataController::class, 'show'])
             ->whereIn('section', array_keys(MasterDataController::SECTIONS))

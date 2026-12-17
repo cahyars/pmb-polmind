@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\AdmissionWave;
 use App\Models\Applicant;
+use App\Models\SelectionBatch;
 use App\Models\SelectionComponent;
 use App\Services\Reports\DailyRecap;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,12 +19,12 @@ class SelectionGroups
     public const DEFAULT_GROUPS = 3;
 
     /**
-     * Peserta tes gelombang ini: camaba yang sudah bernomor peserta, urut nomor.
+     * Peserta tes batch ini: camaba yang sudah bernomor peserta, urut nomor.
      */
-    public static function participants(AdmissionWave $wave): Builder
+    public static function participants(SelectionBatch $batch): Builder
     {
         return Applicant::query()
-            ->where('admission_wave_id', $wave->id)
+            ->where('selection_batch_id', $batch->id)
             ->whereNotNull('selection_sequence')
             ->orderBy('selection_sequence');
     }
@@ -47,18 +47,19 @@ class SelectionGroups
     /**
      * Kelompok 1-3 yang mengikuti semua tes aktif, dan Kelompok Mitra yang hanya MCU.
      */
-    public static function createDefaults(AdmissionWave $wave): void
+    public static function createDefaults(SelectionBatch $batch): void
     {
         $components = SelectionComponent::where('is_active', true)->orderBy('sort_order')->pluck('id', 'code');
         $partnerComponents = $components->only('MCU')->values();
 
-        DB::transaction(function () use ($wave, $components, $partnerComponents) {
+        DB::transaction(function () use ($batch, $components, $partnerComponents) {
             for ($number = 1; $number <= self::DEFAULT_GROUPS; $number++) {
-                $wave->selectionGroups()->create(['name' => 'Kelompok ' . $number, 'sort_order' => $number])
+                $batch->groups()->create(['admission_wave_id' => $batch->admission_wave_id, 'name' => 'Kelompok ' . $number, 'sort_order' => $number])
                     ->components()->sync($components->values());
             }
 
-            $wave->selectionGroups()->create([
+            $batch->groups()->create([
+                'admission_wave_id' => $batch->admission_wave_id,
                 'name' => 'Kelompok Mitra',
                 'is_partner' => true,
                 'sort_order' => self::DEFAULT_GROUPS + 1,
@@ -74,9 +75,9 @@ class SelectionGroups
      *
      * @return int jumlah peserta yang kelompoknya berubah
      */
-    public static function distribute(AdmissionWave $wave, bool $reset): int
+    public static function distribute(SelectionBatch $batch, bool $reset): int
     {
-        $groups = $wave->selectionGroups()->get();
+        $groups = $batch->groups()->get();
         $regular = $groups->where('is_partner', false)->values();
         $partnerGroup = $groups->firstWhere('is_partner', true);
 
@@ -84,8 +85,8 @@ class SelectionGroups
             return 0;
         }
 
-        return DB::transaction(function () use ($wave, $reset, $regular, $partnerGroup) {
-            $participants = self::participants($wave)->with('education')->get();
+        return DB::transaction(function () use ($batch, $reset, $regular, $partnerGroup) {
+            $participants = self::participants($batch)->with('education')->get();
 
             if (! $reset) {
                 $participants = $participants->whereNull('selection_group_id');

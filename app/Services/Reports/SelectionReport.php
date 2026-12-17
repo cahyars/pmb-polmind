@@ -72,7 +72,7 @@ class SelectionReport
 
     public static function isReady(Applicant $applicant): bool
     {
-        return $applicant->document_status === 'valid' && $applicant->payment_status === 'valid';
+        return $applicant->payment_status === 'valid';
     }
 
     private static function programs(Collection $applicants): Collection

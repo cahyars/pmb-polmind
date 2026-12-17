@@ -59,18 +59,18 @@ class SelectionNumberTest extends TestCase
     {
         [$a, $b, $c] = $this->registerThree();
 
-        $this->assertSame(2, SelectionNumber::assignMissing($this->wave));
+        $this->assertSame(2, SelectionNumber::assignMissing($this->wave->firstBatch()));
         $this->assertSame(['1.001', null, '1.002'], [$a->fresh()->selection_number, $b->fresh()->selection_number, $c->fresh()->selection_number]);
 
         // B baru bayar: dapat nomor lanjutan, nomor yang sudah ada tidak berubah.
         $b->update(['payment_status' => 'valid']);
-        $this->assertSame(1, SelectionNumber::assignMissing($this->wave));
+        $this->assertSame(1, SelectionNumber::assignMissing($this->wave->firstBatch()));
         $this->assertSame(['1.001', '1.003', '1.002'], [$a->fresh()->selection_number, $b->fresh()->selection_number, $c->fresh()->selection_number]);
-        $this->assertSame(0, SelectionNumber::assignMissing($this->wave));
+        $this->assertSame(0, SelectionNumber::assignMissing($this->wave->firstBatch()));
 
         // Susun ulang mengikuti urutan mendaftar; hanya nomor yang berubah yang tercatat di log.
         $logsBefore = ActivityLog::where('action', 'applicant.updated')->count();
-        $this->assertSame(3, SelectionNumber::renumber($this->wave));
+        $this->assertSame(3, SelectionNumber::renumber($this->wave->firstBatch()));
         $this->assertSame(['1.001', '1.002', '1.003'], [$a->fresh()->selection_number, $b->fresh()->selection_number, $c->fresh()->selection_number]);
 
         $renumbered = ActivityLog::where('action', 'applicant.updated')->skip($logsBefore)->take(10)->get();
@@ -80,7 +80,7 @@ class SelectionNumberTest extends TestCase
         // Pembayaran dibatalkan dan camaba dihapus: nomornya dilepas saat disusun ulang.
         $b->update(['payment_status' => 'ditolak']);
         $c->delete();
-        $this->assertSame(1, SelectionNumber::renumber($this->wave));
+        $this->assertSame(1, SelectionNumber::renumber($this->wave->firstBatch()));
         $this->assertSame('1.001', $a->fresh()->selection_number);
         $this->assertNull($b->fresh()->selection_sequence);
         $this->assertNull(Applicant::withTrashed()->find($c->id)->selection_sequence);
@@ -92,11 +92,11 @@ class SelectionNumberTest extends TestCase
         $b->update(['payment_status' => 'valid']);
         $b->education->update(['school_name' => 'SMKS MITRA INDUSTRI MM2100']);
 
-        $this->assertSame(2, SelectionNumber::assignMissing($this->wave));
+        $this->assertSame(2, SelectionNumber::assignMissing($this->wave->firstBatch()));
         $this->assertSame(['1.001', null, '1.002'], [$a->fresh()->selection_number, $b->fresh()->selection_number, $c->fresh()->selection_number]);
-        $this->assertSame(101, SelectionNumber::partnerStart($this->wave));
+        $this->assertSame(101, SelectionNumber::partnerStart($this->wave->firstBatch()));
 
-        $this->assertSame(1, SelectionNumber::assignMissing($this->wave, partner: true));
+        $this->assertSame(1, SelectionNumber::assignMissing($this->wave->firstBatch(), partner: true));
         $this->assertSame('1.101', $b->fresh()->selection_number);
 
         // Pendaftar umum baru tetap melanjutkan nomor umum.
@@ -104,7 +104,7 @@ class SelectionNumberTest extends TestCase
         $d = $this->registerApplicant(['email' => 'd@example.com', 'full_name' => 'Camaba d']);
         $this->travelBack();
         $d->update(['payment_status' => 'valid']);
-        SelectionNumber::assignMissing($this->wave);
+        SelectionNumber::assignMissing($this->wave->firstBatch());
         $this->assertSame('1.003', $d->fresh()->selection_number);
 
         // Nomor mulai mitra yang menimpa nomor umum ditolak.
@@ -149,7 +149,7 @@ class SelectionNumberTest extends TestCase
     public function test_selection_cards_print_numbered_applicants(): void
     {
         [$a, $b, $c] = $this->registerThree();
-        SelectionNumber::assignMissing($this->wave);
+        SelectionNumber::assignMissing($this->wave->firstBatch());
         $operator = User::factory()->operator()->create();
 
         $this->actingAs($operator, 'web')

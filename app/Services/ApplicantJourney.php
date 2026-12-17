@@ -226,8 +226,8 @@ class ApplicantJourney
                 'label' => 'Seleksi & Pengumuman',
                 'description' => $selectionDecided
                     ? 'Hasil seleksi sudah diumumkan.'
-                    : 'Ikuti ujian seleksi sesuai jadwal gelombang, lalu pantau pengumuman.',
-                'state' => ! ($paid && $biodataComplete && $documentsComplete) ? 'locked' : ($selectionDecided ? 'done' : 'waiting'),
+                    : 'Ikuti ujian seleksi sesuai jadwal Anda, lalu pantau pengumuman.',
+                'state' => ! ($paid && $biodataComplete) ? 'locked' : ($selectionDecided ? 'done' : 'waiting'),
                 'url' => route($selectionDecided ? 'camaba.hasil-seleksi' : 'camaba.status-seleksi'),
                 'action' => $selectionDecided ? 'Lihat Hasil Seleksi' : 'Lihat Status Seleksi',
             ],
@@ -236,6 +236,7 @@ class ApplicantJourney
                 'label' => 'Daftar Ulang',
                 'description' => match (true) {
                     $applicant->re_registration_status === 'daftar_ulang_valid' => 'Daftar ulang sudah valid.',
+                    $accepted && $applicant->document_status !== 'valid' => 'Selamat, Anda diterima! Bayar daftar ulang dan lengkapi berkas wajib untuk menyelesaikannya.',
                     $accepted => 'Selamat, Anda diterima! Selesaikan daftar ulang.',
                     default => 'Dibuka setelah dinyatakan diterima.',
                 },

@@ -17,7 +17,7 @@
         @if($unnumbered)
             <div class="rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
                 <span class="font-semibold">{{ $unnumbered }} camaba sudah bayar formulir tetapi belum bernomor</span> dan belum masuk dokumen cetak.
-                <a href="{{ route('admin.spmb.numbers.index', ['gelombang' => $selectedWave->id]) }}" class="font-semibold text-polmind-blue underline">Beri nomor peserta</a>
+                <a href="{{ route('admin.spmb.numbers.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}" class="font-semibold text-polmind-blue underline">Beri nomor peserta</a>
             </div>
         @endif
 
@@ -25,6 +25,7 @@
             {{-- Daftar hadir --}}
             <form method="GET" action="{{ route('admin.spmb.prints.attendance') }}" target="_blank" class="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <input type="hidden" name="gelombang" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 <h2 class="text-base font-semibold text-slate-900">Daftar Hadir Peserta</h2>
                 <p class="mt-1 text-sm leading-6 text-slate-600">
                     Kolom No, Nama Lengkap, Asal Sekolah, dan TTD. Pendaftar SMK Mitra Industri dicetak terpisah dengan nomor range mitra.
@@ -55,13 +56,14 @@
             {{-- Daftar kelompok --}}
             <form method="GET" action="{{ route('admin.spmb.prints.groups') }}" target="_blank" class="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <input type="hidden" name="gelombang" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 <h2 class="text-base font-semibold text-slate-900">Daftar Kelompok Peserta</h2>
                 <p class="mt-1 text-sm leading-6 text-slate-600">
                     Pegangan PIC tes: anggota tiap kelompok dengan kolom per tes. Kelompok mitra dicetak di lembar kedua; tes yang tidak diikuti diarsir abu-abu.
                 </p>
                 @if($groups->isEmpty())
                     <p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                        Belum ada kelompok. <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id]) }}" class="font-semibold underline">Buat kelompok</a>
+                        Belum ada kelompok. <a href="{{ route('admin.spmb.groups.index', ['gelombang' => $selectedWave->id, 'batch' => $selectedBatch->id]) }}" class="font-semibold underline">Buat kelompok</a>
                     </p>
                 @endif
                 <div class="mt-4">
@@ -76,6 +78,7 @@
             {{-- Kartu peserta --}}
             <form method="GET" action="{{ route('admin.spmb.prints.cards') }}" target="_blank" class="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <input type="hidden" name="gelombang" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 <h2 class="text-base font-semibold text-slate-900">Kartu Peserta Seleksi</h2>
                 <p class="mt-1 text-sm leading-6 text-slate-600">10 kartu per lembar A4, urut nomor peserta. Bisa ditambah kartu kosong di akhir.</p>
                 <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -110,6 +113,7 @@
             {{-- Kartu kosong --}}
             <form method="GET" action="{{ route('admin.spmb.prints.cards') }}" target="_blank" class="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <input type="hidden" name="gelombang" value="{{ $selectedWave->id }}">
+                <input type="hidden" name="batch" value="{{ $selectedBatch->id }}">
                 <input type="hidden" name="hanya_kosong" value="1">
                 <h2 class="text-base font-semibold text-slate-900">Kartu Peserta Kosong</h2>
                 <p class="mt-1 text-sm leading-6 text-slate-600">

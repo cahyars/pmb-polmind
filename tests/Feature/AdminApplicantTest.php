@@ -163,4 +163,54 @@ class AdminApplicantTest extends TestCase
 
         $this->assertSame('A120270001', $this->registerApplicant(['email' => 'baru@example.com'])->registration_number);
     }
+
+    public function test_applicant_detail_shows_move_path_button_and_admin_can_transfer_path_and_class(): void
+    {
+        $admin = User::factory()->create();
+
+        $app = $this->registerApplicant([
+            'full_name' => 'Fajar Ramadhan',
+            'email' => 'fajar@example.com',
+        ]);
+        $app->update([
+            'registration_path' => 'undangan',
+            'class_type_id' => 1, // Reguler A
+        ]);
+
+        $initialRegNumber = $app->registration_number;
+
+        // 1. Tampilan detail memuat tombol dan modal Pindah Jalur
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.applicants.show', $initialRegNumber))
+            ->assertOk()
+            ->assertSee('Pindah Jalur')
+            ->assertSee('Pindah Jalur & Sistem Kuliah')
+            ->assertSee('Simpan Perpindahan')
+            ->assertSee(route('admin.applicants.move-path', $initialRegNumber), false);
+
+        // 2. Submit perpindahan: pindah jalur ke 'umum' dan kelas ke Reguler B (id: 2)
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.move-path', $initialRegNumber), [
+                'registration_path' => 'umum',
+                'class_type_id' => 2,
+                'transfer_note' => 'Permintaan camaba pindah kelas malam (Reg B) dan jalur umum',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $app->refresh();
+
+        // 3. Pastikan jalur dan kelas terupdate
+        $this->assertSame('umum', $app->registration_path);
+        $this->assertSame(2, $app->class_type_id);
+
+        // 4. Pastikan NOMOR PENDAFTAR TETAP SAMA seperti awal (tidak berubah)
+        $this->assertSame($initialRegNumber, $app->registration_number);
+
+        // 5. Catatan FollowUp / riwayat tercatat
+        $this->assertDatabaseHas('follow_ups', [
+            'applicant_id' => $app->id,
+            'officer_name' => $admin->name,
+        ]);
+    }
 }

@@ -58,6 +58,8 @@ class Applicant extends Authenticatable
         'payment_status',
         'selection_status',
         'selection_sequence',
+        'selection_batch_id',
+        'selection_attendance',
         'selection_group_id',
         're_registration_status',
         'sync_status',
@@ -65,6 +67,13 @@ class Applicant extends Authenticatable
         'nim',
         'nim_generated_at',
         'synced_at',
+    ];
+
+    /** Kehadiran di batch tes saat ini; null berarti belum ditandai. */
+    public const ATTENDANCES = [
+        'hadir' => 'Hadir',
+        'sebagian' => 'Hadir sebagian',
+        'tidak_hadir' => 'Tidak hadir',
     ];
 
     public const ALMAMATER_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
@@ -81,6 +90,7 @@ class Applicant extends Authenticatable
         'kps_recipient' => 'boolean',
         'special_need_id' => 'integer',
         'selection_sequence' => 'integer',
+        'selection_batch_id' => 'integer',
         'selection_group_id' => 'integer',
         'nim_generated_at' => 'datetime',
         'synced_at' => 'datetime',
@@ -89,6 +99,13 @@ class Applicant extends Authenticatable
 
     protected static function booted(): void
     {
+        // Peserta bernomor selalu punya batch; nomor tanpa batch berarti batch pertama gelombangnya.
+        static::saving(function (Applicant $applicant) {
+            if ($applicant->selection_sequence && ! $applicant->selection_batch_id) {
+                $applicant->selection_batch_id = AdmissionWave::withoutGlobalScopes()->find($applicant->admission_wave_id)?->firstBatch()->id;
+            }
+        });
+
         // Pembayaran formulir baru valid (dibayar atau dibebaskan): kirim pengumuman pengambilan kaos.
         static::saved(function (Applicant $applicant) {
             if ($applicant->payment_status === 'valid' && ($applicant->wasRecentlyCreated || $applicant->wasChanged('payment_status'))) {
@@ -309,12 +326,63 @@ class Applicant extends Authenticatable
         return $this->hasOne(Selection::class);
     }
 
+    public function interview()
+    {
+        return $this->hasOne(SelectionInterview::class);
+    }
+
     /**
      * Kelompok peserta tes seleksi, diatur Ketua SPMB.
      */
     public function selectionGroup()
     {
         return $this->belongsTo(SelectionGroup::class);
+    }
+
+    /**
+     * Batch tes tempat camaba dijadwalkan.
+     */
+    public function selectionBatch()
+    {
+        return $this->belongsTo(SelectionBatch::class);
+    }
+
+    public function selectionBatchHistories()
+    {
+        return $this->hasMany(SelectionBatchHistory::class)->orderBy('id');
+    }
+
+    /**
+     * Batch yang jadwalnya ditunjukkan kepada camaba. Selama gelombang hanya punya satu batch, jadwalnya
+     * sudah pasti meski camaba belum diberi nomor; null berarti masih menunggu dijadwalkan.
+     */
+    public function testBatch(): ?SelectionBatch
+    {
+        if ($this->selectionBatch) {
+            return $this->selectionBatch;
+        }
+
+        $batches = $this->admissionWave?->selectionBatches ?? collect();
+
+        return $batches->count() === 1 ? $batches->first() : null;
+    }
+
+    /**
+     * Peserta tes seleksi: sudah bayar formulir. Berkas tidak menjadi syarat ikut tes.
+     */
+    public function scopeTestParticipants($query, ?int $waveId = null, ?int $batchId = null)
+    {
+        return $query->where('payment_status', 'valid')
+            ->when($waveId, fn ($q) => $q->where('admission_wave_id', $waveId))
+            ->when($batchId, fn ($q) => $q->where('selection_batch_id', $batchId));
+    }
+
+    /**
+     * Tanpa peserta yang ditandai tidak hadir di batch-nya.
+     */
+    public function scopeNotAbsent($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('selection_attendance')->orWhere('selection_attendance', '!=', 'tidak_hadir'));
     }
 
     public function reRegistration()
