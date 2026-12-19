@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Camaba;
 
 use App\Http\Controllers\Controller;
 use App\Services\ApplicantJourney;
+use App\Services\CamabaWhatsAppGroup;
 use App\Services\LoginInfoMessage;
 use Illuminate\Support\Facades\Auth;
 
@@ -47,6 +48,7 @@ class DashboardController extends Controller
             'biodataSections' => $journey->biodataSections(),
             'registrationInvoice' => $applicant->registrationInvoice,
             'reRegistrationInvoice' => $applicant->reRegistrationInvoice,
+            'whatsappGroupUrl' => CamabaWhatsAppGroup::visibleUrl(),
             'usingDefaultPin' => LoginInfoMessage::activePin($applicant) !== null,
         ]);
     }

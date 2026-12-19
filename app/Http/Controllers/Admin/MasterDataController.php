@@ -15,6 +15,7 @@ use App\Models\RegistrationPath;
 use App\Models\SelectionComponent;
 use App\Models\Setting;
 use App\Models\StudyProgram;
+use App\Services\CamabaWhatsAppGroup;
 use App\Services\NimGenerator;
 use App\Services\ReceiptNumber;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class MasterDataController extends Controller
         'berkas' => ['label' => 'Jenis Berkas', 'description' => 'Dokumen yang wajib atau opsional diunggah camaba.'],
         'biaya' => ['label' => 'Komponen Biaya', 'description' => 'Biaya formulir, SPI per gelombang dan jalur, kategori prestasi, dan UKT.'],
         'penomoran' => ['label' => 'Penomoran', 'description' => 'Format NIM mahasiswa baru dan nomor kwitansi pembayaran.'],
+        'grup-wa' => ['label' => 'Grup WhatsApp', 'description' => 'Link bergabung ke grup WhatsApp di dashboard camaba.'],
     ];
 
     public function index()
@@ -95,6 +97,10 @@ class MasterDataController extends Controller
                 'receiptDigits' => ReceiptNumber::digits(),
                 'receiptSigner' => ReceiptNumber::signer(),
             ],
+            'grup-wa' => [
+                'whatsappGroupUrl' => CamabaWhatsAppGroup::url(),
+                'whatsappGroupActive' => CamabaWhatsAppGroup::isActive(),
+            ],
         };
 
         return view('admin.master-data.show', $data + [
@@ -150,6 +156,28 @@ class MasterDataController extends Controller
         ]);
 
         return back()->with('success', 'Program studi berhasil diperbarui.');
+    }
+
+    /**
+     * Link grup WhatsApp pada dashboard camaba.
+     */
+    public function updateWhatsAppGroup(Request $request)
+    {
+        $validated = $request->validate([
+            'whatsapp_group_url' => ['required', 'string', 'max:255', 'regex:' . CamabaWhatsAppGroup::URL_PATTERN],
+            'is_active' => ['nullable', 'boolean'],
+        ], [
+            'whatsapp_group_url.required' => 'Link grup WhatsApp wajib diisi. Untuk menyembunyikan tombolnya, hilangkan centang tampilkan.',
+            'whatsapp_group_url.regex' => 'Link harus berupa undangan grup WhatsApp, contoh https://chat.whatsapp.com/AbCdEf123456.',
+        ], [
+            'whatsapp_group_url' => 'link grup WhatsApp',
+        ]);
+
+        CamabaWhatsAppGroup::save($validated['whatsapp_group_url'], $request->boolean('is_active'));
+
+        return back()->with('success', $request->boolean('is_active')
+            ? 'Link grup WhatsApp berhasil disimpan dan tampil di dashboard camaba.'
+            : 'Link grup WhatsApp berhasil disimpan. Tombolnya disembunyikan dari dashboard camaba.');
     }
 
     public function updateNumbering(Request $request)

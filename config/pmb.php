@@ -22,8 +22,9 @@ return [
     ],
 
     /*
-    | Tautan grup WhatsApp camaba, ditampilkan di dashboard camaba setelah
-    | bukti bayar formulir diunggah.
+    | Tautan bawaan grup WhatsApp camaba, ditampilkan di dashboard camaba setelah
+    | bukti bayar formulir diunggah. Dipakai selama admin belum mengisi tautannya
+    | di Master Data > Grup WhatsApp.
     */
     'camaba_whatsapp_group' => env('PMB_CAMABA_WHATSAPP_GROUP', 'https://chat.whatsapp.com/HUzWjpNESCuDDnz1OUCjy9'),
 

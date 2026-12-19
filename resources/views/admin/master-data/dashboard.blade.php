@@ -316,6 +316,21 @@
                 </div>
             </a>
 
+            {{-- 13. Grup WhatsApp Camaba --}}
+            <a href="{{ route('admin.master-data.show', 'grup-wa') }}"
+               class="group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 transition hover:border-polmind-blue hover:bg-blue-50/30 hover:shadow-xs">
+                <div>
+                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 transition group-hover:scale-110">
+                        <x-icon name="chat" class="h-5 w-5" />
+                    </div>
+                    <h3 class="mt-2.5 text-xs font-bold text-slate-800 group-hover:text-polmind-blue">Grup WhatsApp</h3>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Link Gabung Camaba</p>
+                </div>
+                <div class="mt-3 text-[10px] font-bold text-emerald-700">
+                    {{ $whatsappGroupVisible ? 'Tampil' : 'Disembunyikan' }} &rarr;
+                </div>
+            </a>
+
         </div>
     </div>
 

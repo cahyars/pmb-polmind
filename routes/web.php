@@ -325,6 +325,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
 
         Route::put('/master-data/numbering', [MasterDataController::class, 'updateNumbering'])->name('master-data.numbering.update');
         Route::put('/master-data/numbering/receipt', [MasterDataController::class, 'updateReceiptNumbering'])->name('master-data.numbering.receipt');
+        Route::put('/master-data/whatsapp-group', [MasterDataController::class, 'updateWhatsAppGroup'])->name('master-data.whatsapp-group.update');
 
         Route::post('/master-data/study-programs', [MasterDataController::class, 'storeStudyProgram'])->name('master-data.study-programs.store');
         Route::put('/master-data/study-programs/{studyProgram}', [MasterDataController::class, 'updateStudyProgram'])->name('master-data.study-programs.update');

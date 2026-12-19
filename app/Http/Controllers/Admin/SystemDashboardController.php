@@ -18,6 +18,7 @@ use App\Models\SelectionComponent;
 use App\Models\Setting;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Services\CamabaWhatsAppGroup;
 use Illuminate\Http\Request;
 
 class SystemDashboardController extends Controller
@@ -57,6 +58,7 @@ class SystemDashboardController extends Controller
         ];
 
         $hasSiakadToken = ! empty(Setting::get('siakad_api_token'));
+        $whatsappGroupVisible = CamabaWhatsAppGroup::visibleUrl() !== null;
         $recentLogs = ActivityLog::latest()->take(6)->get();
 
         return view('admin.master-data.dashboard', compact(
@@ -66,6 +68,7 @@ class SystemDashboardController extends Controller
             'rolesCount',
             'counts',
             'hasSiakadToken',
+            'whatsappGroupVisible',
             'recentLogs'
         ));
     }
