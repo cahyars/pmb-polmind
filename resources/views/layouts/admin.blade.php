@@ -739,11 +739,11 @@
                                 <x-icon name="bell" class="h-4 w-4" />
                                 <span>Pengumuman</span>
                             </a>
-                            <a href="{{ route('admin.reports.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->is('admin/reports*') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
+                            <a href="{{ route('admin.reports.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->is('admin/reports*') && request('section') !== 'format-mitra' ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
                                 <x-icon name="document" class="h-4 w-4" />
                                 <span>Laporan PMB</span>
                             </a>
-                            <a href="{{ route('admin.reports.show', 'mitra') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->routeIs('admin.reports.show') && request('section') === 'mitra' ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
+                            <a href="{{ route('admin.reports.show', 'format-mitra') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->routeIs('admin.reports.show') && request('section') === 'format-mitra' ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
                                 <x-icon name="chart" class="h-4 w-4" />
                                 <span>Format Laporan Mitra</span>
                             </a>

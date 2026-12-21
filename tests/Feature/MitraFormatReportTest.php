@@ -293,6 +293,19 @@ class MitraFormatReportTest extends TestCase
         $this->assertNull($payment->fresh()->refunded_at);
     }
 
+    public function test_sidebar_menu_opens_format_mitra_report(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Menu "Format Laporan Mitra" di sidebar HP dulu menuju /admin/reports/mitra (404).
+        $this->actingAs($admin, 'web')->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee(route('admin.reports.show', 'format-mitra'))
+            ->assertDontSee(url('/admin/reports/mitra') . '"', false);
+
+        $this->actingAs($admin, 'web')->get(route('admin.reports.show', 'format-mitra'))->assertOk();
+    }
+
     public function test_partner_school_matches_private_smks_naming(): void
     {
         $this->assertTrue(DailyRecap::isPartnerSchool('SMKS MITRA INDUSTRI MM2100'));

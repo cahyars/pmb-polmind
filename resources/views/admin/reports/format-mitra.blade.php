@@ -43,11 +43,13 @@
             <div class="flex items-end gap-2">
                 <button type="submit" class="flex-1 rounded-lg bg-polmind-blue px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
                 @if($report)
+                    {{-- Ringkas seperti tombol tabel siswa mitra: tanpa [data-label], teks tetap "PNG" saat gambar disiapkan. --}}
                     <button type="button" data-download-report="mitra-report"
                             data-filename="report-format-mitra-{{ \Illuminate\Support\Str::slug($report['wave']->name) }}-{{ $report['date']->format('Y-m-d') }}.png"
-                            class="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-polmind-yellow px-4 py-2.5 text-sm font-bold text-polmind-blue-dark transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70">
+                            title="Download PNG" aria-label="Download PNG"
+                            class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-polmind-yellow px-4 py-2.5 text-sm font-bold text-polmind-blue-dark transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70">
                         <x-icon name="download" class="h-4 w-4" stroke-width="2" />
-                        <span data-label>Download PNG</span>
+                        PNG
                     </button>
                 @endif
             </div>
