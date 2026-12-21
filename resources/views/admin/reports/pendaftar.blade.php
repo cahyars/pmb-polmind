@@ -106,7 +106,7 @@
                     ],
                 ])
             </div>
-            <div class="overflow-x-auto lg:col-span-2">
+            <div class="relative overflow-x-auto lg:col-span-2">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-slate-200 text-xs text-slate-400">
                         <tr><th class="{{ $th }}">No</th><th class="{{ $th }}">Prodi</th><th class="{{ $th }} text-right">Pilihan 1</th><th class="{{ $th }} text-right">Pilihan 2</th></tr>
@@ -228,7 +228,7 @@
                     ],
                 ])
             </div>
-            <div class="overflow-x-auto lg:col-span-2">
+            <div class="relative overflow-x-auto lg:col-span-2">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-slate-200 text-xs text-slate-400">
                         <tr><th class="{{ $th }}">No</th><th class="{{ $th }}">Jenis</th><th class="{{ $th }} text-right">Negeri</th><th class="{{ $th }} text-right">Swasta</th><th class="{{ $th }} text-right">Total</th></tr>

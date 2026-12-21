@@ -160,7 +160,7 @@
                 @endif
             </div>
 
-            <nav class="-mx-1 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0" role="tablist" aria-label="Kelompok data camaba">
+            <nav class="relative -mx-1 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0" role="tablist" aria-label="Kelompok data camaba">
                 @foreach($tabs as $key => $item)
                     <button type="button" role="tab"
                             @click="open(@js($key))"
@@ -276,7 +276,7 @@
                     ]])
                 </div>
 
-                <div class="flex gap-1 overflow-x-auto bg-slate-50 px-4 pt-3" role="tablist" aria-label="Detail data pendaftar">
+                <div class="relative flex gap-1 overflow-x-auto bg-slate-50 px-4 pt-3" role="tablist" aria-label="Detail data pendaftar">
                     @foreach($subTabs as $key => $label)
                         <button type="button" role="tab"
                                 @click="open(@js($key))"
@@ -333,7 +333,7 @@
                         ]])
                     </div>
 
-                    <div x-show="sub === 'keluarga'" x-cloak class="overflow-x-auto">
+                    <div x-show="sub === 'keluarga'" x-cloak class="relative overflow-x-auto">
                         <table class="w-full min-w-[820px] text-left text-sm">
                             <thead class="bg-polmind-blue text-xs text-white [&_th]:font-semibold">
                                 <tr>
@@ -381,7 +381,7 @@
                     </a>
                 </div>
 
-                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                <div class="relative overflow-x-auto rounded-lg border border-slate-200">
                     <table class="w-full min-w-[760px] text-left text-sm">
                         <thead class="bg-polmind-blue text-xs text-white [&_th]:font-semibold">
                             <tr>
@@ -553,7 +553,7 @@
 
             {{-- Tab: Seleksi & Prodi --}}
             <div x-show="tab === 'seleksi'" x-cloak class="mt-5 space-y-6">
-                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                <div class="relative overflow-x-auto rounded-lg border border-slate-200">
                     <table class="w-full min-w-[560px] text-left text-sm">
                         <thead class="bg-polmind-blue text-xs text-white [&_th]:font-semibold">
                             <tr>

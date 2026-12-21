@@ -64,7 +64,7 @@
             Belum ada gelombang pada Tahun Akademik ini.
         </div>
     @else
-        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="relative overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             @include('admin.reports.partials.mitra-sheets', ['report' => $report])
         </div>
     @endif

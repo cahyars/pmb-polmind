@@ -37,7 +37,7 @@
     @endif
 
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
                     <tr>

@@ -149,7 +149,7 @@
             </p>
         @endif
 
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full min-w-[1100px] text-left text-sm">
                 <thead class="border-b border-slate-200 bg-white text-xs text-slate-400 [&_th]:font-medium">
                     <tr>

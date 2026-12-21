@@ -96,7 +96,7 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full border-collapse text-left text-xs">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-100/60 text-[11px] font-bold uppercase tracking-wider text-slate-600">

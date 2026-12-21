@@ -252,7 +252,7 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-white text-xs text-slate-500 [&_th]:font-medium">
                     <tr>

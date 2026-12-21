@@ -12,7 +12,32 @@
     $formatNumber = fn ($value) => number_format($value, 0, ',', '.');
 @endphp
 
-<div class="overflow-x-auto">
+{{-- Layar kecil: tiap tahap satu baris bar dari kiri, jadi tidak perlu digeser ke samping. --}}
+<ol class="space-y-3.5 sm:hidden" aria-label="Funnel tahapan pendaftar">
+    @foreach($stages as $i => $item)
+        @php
+            $previous = $i > 0 ? $stages[$i - 1]['value'] : null;
+            $barWidth = $item['value'] > 0 ? max($item['value'] / $funnelMax * 100, 2) : 0;
+        @endphp
+        <li>
+            <div class="flex items-baseline justify-between gap-3">
+                <p class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600">
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: {{ $stageColor($i) }}"></span>
+                    <span class="truncate">{{ $item['label'] }}</span>
+                </p>
+                <p class="shrink-0 text-base font-semibold tabular-nums text-slate-900">{{ $formatNumber($item['value']) }}</p>
+            </div>
+            <div class="mt-1.5 h-3 rounded-r bg-slate-100" title="{{ $item['label'] }}: {{ $formatNumber($item['value']) }} camaba ({{ $item['percent'] }}%)">
+                <div class="h-full rounded-r" style="width: {{ $barWidth }}%; background: {{ $stageColor($i) }}"></div>
+            </div>
+            <p class="mt-1 text-[11px] leading-4 text-slate-500">
+                {{ $item['percent'] }}% dari pendaftar{{ $previous !== null ? ' · ' . ($previous > 0 ? round($item['value'] / $previous * 100) : 0) . '% dari tahap sebelumnya' : '' }}
+            </p>
+        </li>
+    @endforeach
+</ol>
+
+<div class="relative hidden overflow-x-auto sm:block">
     <div class="min-w-[560px]">
         <svg viewBox="0 0 {{ $svgWidth }} {{ $svgHeight }}" preserveAspectRatio="none" class="block h-56 w-full" role="img" aria-label="Funnel tahapan pendaftar">
             @foreach($stages as $i => $item)

@@ -56,7 +56,7 @@
             ])
         </div>
 
-        <div class="mt-5 overflow-x-auto">
+        <div class="relative mt-5 overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="border-b border-slate-200 text-xs text-slate-400">
                     <tr>

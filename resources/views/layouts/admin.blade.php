@@ -115,25 +115,26 @@
     {{-- BAR ATAS 1: HEADER UTAMA SEVIMA/POLMIND (Biru Polmind + Shortcut Launcher) --}}
     {{-- ========================================================================= --}}
     <header class="bg-polmind-blue text-white shadow-xs z-30">
-        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
 
             {{-- Brand & Judul Modul Aktif --}}
-            <div class="flex items-center gap-3">
-                <a href="{{ route('admin.portal') }}" title="Kembali ke Daftar Modul" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs transition hover:scale-105">
+            <div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                <a href="{{ route('admin.portal') }}" title="Kembali ke Daftar Modul" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs transition hover:scale-105 sm:h-11 sm:w-11">
                     <img src="{{ asset('images/logo-polmind.png') }}" alt="Logo Politeknik Mitra Industri" class="h-full w-full object-contain">
                 </a>
                 <div class="min-w-0">
                     <div class="truncate text-[11px] font-medium tracking-wide text-blue-200">
                         {{ $activeModuleName }}
                     </div>
-                    <div class="truncate text-sm font-bold tracking-tight text-white uppercase sm:text-base">
+                    <div class="truncate text-[13px] font-bold tracking-tight text-white uppercase sm:text-base">
                         Politeknik Mitra Industri
                     </div>
                 </div>
             </div>
 
             {{-- Menu Kanan: Notifikasi, Home, App Launcher, Profil --}}
-            <div class="flex items-center gap-2 sm:gap-3">
+            {{-- Di layar kecil Home & Launcher disembunyikan: logo sudah ke Daftar Modul, ganti modul lewat drawer Menu. --}}
+            <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
 
                 {{-- Notifikasi Pekerjaan Tertunda --}}
                 @unless($hideNotifications)
@@ -147,7 +148,7 @@
                     </button>
 
                     <div x-show="notifOpen" x-cloak x-transition.origin.top.right
-                         class="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl z-50">
+                         class="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl z-50">
                         <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Perlu ditindaklanjuti</p>
                         <template x-for="item in $store.adminBadges.items()" :key="item.key">
                             <a :href="item.url"
@@ -170,14 +171,14 @@
                 {{-- Shortcut Home (Daftar Modul) --}}
                 <a href="{{ route('admin.portal') }}"
                    title="Halaman Daftar Modul"
-                   class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20">
+                   class="hidden h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 sm:flex">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
                     </svg>
                 </a>
 
                 {{-- APP LAUNCHER (Grid 4 Kotak - Ganti Modul Cepat) --}}
-                <div class="relative" x-data="{ launcherOpen: false }" @click.outside="launcherOpen = false">
+                <div class="relative hidden sm:block" x-data="{ launcherOpen: false }" @click.outside="launcherOpen = false">
                     <button type="button" @click="launcherOpen = ! launcherOpen"
                             title="Pilih / Ganti Modul Aplikasi"
                             class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20">
@@ -217,13 +218,13 @@
                 </div>
 
                 {{-- Profil & Avatar Dropdown --}}
-                <div class="relative ml-1" x-data="{ profileOpen: false }" @click.outside="profileOpen = false">
-                    <button type="button" @click="profileOpen = ! profileOpen"
-                            class="flex items-center gap-2 rounded-xl bg-white/10 p-1.5 transition hover:bg-white/20">
+                <div class="relative sm:ml-1" x-data="{ profileOpen: false }" @click.outside="profileOpen = false">
+                    <button type="button" @click="profileOpen = ! profileOpen" title="Profil & Tahun PMB"
+                            class="flex items-center gap-2 rounded-xl bg-white/10 p-0.5 transition hover:bg-white/20 sm:p-1.5">
                         <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-xs font-bold text-polmind-blue shadow-xs">
                             {{ $adminInitials ?: 'PM' }}
                         </div>
-                        <svg class="h-3.5 w-3.5 text-blue-200" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+                        <svg class="hidden h-3.5 w-3.5 text-blue-200 sm:block" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                         </svg>
                     </button>
@@ -622,8 +623,10 @@
             </div>
 
         </div>
+    </nav>
 
         {{-- Mobile Menu Slide Drawer Backdrop & Panel --}}
+        {{-- Sengaja di luar <nav>: nav (z-20) adalah stacking context, drawer di dalamnya tertutup header dan dock bawah. --}}
         <div x-show="mobileMenuOpen"
              x-cloak
              class="fixed inset-0 z-50 lg:hidden"
@@ -702,7 +705,7 @@
                                 <span>Semua Data Camaba</span>
                             </a>
                             <a href="{{ route('admin.applicants.create') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->is('admin/applicants/create') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
-                                <x-icon name="user-add" class="h-4 w-4" />
+                                <x-icon name="user-plus" class="h-4 w-4" />
                                 <span>Pendaftaran Walk-In</span>
                             </a>
                             <a href="{{ route('admin.documents.index') }}" class="flex items-center justify-between rounded-xl px-3 py-2.5 font-semibold transition {{ request()->is('admin/documents*') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
@@ -905,7 +908,6 @@
 
             </div>
         </div>
-    </nav>
 
     {{-- ========================================================================= --}}
     {{-- BAR 3: BREADCRUMB & HEADER HALAMAN (Persis Screenshot SIAKAD)             --}}
@@ -925,17 +927,17 @@
 
                 {{-- Judul Halaman Utama --}}
                 <div class="flex items-baseline gap-3">
-                    <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:shrink-0 sm:text-2xl">
                         @yield('page_title', 'Dashboard')
                     </h1>
-                    <span class="hidden text-xs text-slate-500 sm:inline">
+                    <span class="hidden min-w-0 text-xs text-slate-500 sm:inline">
                         @yield('page_subtitle', 'Sistem Informasi Penerimaan Mahasiswa Baru')
                     </span>
                 </div>
             </div>
 
             {{-- Kolom Aksi / Pencarian Cepat di Kanan --}}
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                 @if(request()->is('admin/applicants*') || request()->is('admin/dashboard*'))
                     <form action="{{ route('admin.applicants.index') }}" method="GET" class="relative hidden sm:block w-48 xl:w-64">
                         <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" stroke-width="2" />

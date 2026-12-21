@@ -192,7 +192,7 @@
                     </div>
                 @endif
 
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="border-b border-slate-200 text-xs text-slate-500 [&_th]:px-5 [&_th]:py-3 [&_th]:font-medium">
                             <tr>

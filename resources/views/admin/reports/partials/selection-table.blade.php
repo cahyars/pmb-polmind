@@ -4,7 +4,7 @@
     $cell = 'px-3 py-2.5 text-right';
 @endphp
 
-<div class="mt-5 overflow-x-auto">
+<div class="relative mt-5 overflow-x-auto">
     <table class="w-full {{ $compact ? 'min-w-[520px]' : 'min-w-[760px]' }} text-left text-sm">
         <thead class="border-b border-slate-200 text-xs text-slate-400 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium">
             <tr>

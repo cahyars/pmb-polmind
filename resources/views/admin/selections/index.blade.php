@@ -177,6 +177,8 @@
             </div>
         </div>
 
+        {{-- Desktop (xl ke atas) tabel tampil utuh tanpa scroll; di layar lebih kecil tabel digeser di dalam kartu, bukan seluruh halaman. --}}
+        <div class="relative max-xl:overflow-x-auto">
         <table class="w-full text-left text-sm table-auto">
             <thead class="border-b border-slate-200 bg-white text-xs text-slate-500 [&_th]:font-semibold">
                 <tr>
@@ -393,6 +395,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
 
         <div class="border-t border-slate-200 p-6">
             <x-pagination :paginator="$applicants" />

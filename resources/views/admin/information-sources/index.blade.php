@@ -66,7 +66,7 @@
                 @endif
             </p>
         </div>
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full min-w-[720px] text-left text-sm">
                 <thead class="border-b border-slate-200 text-xs text-slate-400 [&_th]:px-5 [&_th]:py-3.5 [&_th]:font-medium">
                     <tr>

@@ -66,7 +66,7 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto">
+    <div class="relative overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-sm">
             <thead class="border-b border-slate-200 bg-white text-xs text-slate-400 [&_th]:font-medium">
                 <tr>
@@ -226,7 +226,7 @@
         @if($admissionWaves->isEmpty())
             <p class="p-6 text-sm text-slate-500">Belum ada gelombang pada Tahun PMB ini.</p>
         @else
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-slate-200 text-xs text-slate-400 [&_th]:px-5 [&_th]:py-3.5 [&_th]:font-medium">
                         <tr>
@@ -278,7 +278,7 @@
                 </p>
             </div>
 
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-slate-200 text-xs text-slate-400 [&_th]:px-5 [&_th]:py-3.5 [&_th]:font-medium">
                         <tr>
@@ -352,7 +352,7 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto">
+    <div class="relative overflow-x-auto">
         <table class="w-full min-w-[760px] text-left text-sm">
             <thead class="border-b border-slate-200 text-xs text-slate-400 [&_th]:px-5 [&_th]:py-3.5 [&_th]:font-medium">
                 <tr>

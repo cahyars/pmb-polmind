@@ -150,6 +150,7 @@
             </span>
         </div>
 
+        <div class="relative overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-white text-xs text-slate-400 [&_th]:font-medium">
                 <tr>
@@ -262,6 +263,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
 
         <div class="border-t border-slate-200 p-6">
             <x-pagination :paginator="$applicants" />

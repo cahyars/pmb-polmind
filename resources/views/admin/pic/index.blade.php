@@ -456,7 +456,7 @@
             <input type="hidden" name="active_component_id" value="{{ $activeComponent->id }}">
 
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50 font-bold text-slate-700">

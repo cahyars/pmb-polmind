@@ -253,8 +253,9 @@ class SelectionDecisionTest extends TestCase
         $response->assertDontSee('Nilai Akhir');
         // Urutan header kolom sesuai permintaan
         $response->assertSeeInOrder(['No', 'Peserta', 'Asal Sekolah', 'Pilihan Prodi', 'Kelas', 'Administrasi', 'Jalur Daftar', 'Status Seleksi', 'Aksi']);
-        // Tidak ada overflow-x-auto pada tabel seleksi
-        $response->assertDontSee('overflow-x-auto');
+        // Desktop: tabel seleksi tanpa scroll horizontal; scroll hanya di layar < xl agar halaman HP tidak ikut melebar
+        $this->assertDoesNotMatchRegularExpression('/(?<![:\w-])overflow-x-auto/', $response->getContent());
+        $response->assertSee('max-xl:overflow-x-auto', false);
         // Rekomendasi pleno tampil
         $response->assertSee('Rekomendasi diterima (TRPL)');
         $response->assertSee('Rekomendasi cadangan');

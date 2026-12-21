@@ -111,7 +111,7 @@
             </div>
             <a href="{{ route('admin.information-sources.index') }}" class="shrink-0 text-sm font-semibold text-polmind-blue hover:underline">Kelola pilihan sumber</a>
         </div>
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="border-b border-slate-200 text-xs text-slate-400">
                     <tr>
@@ -179,7 +179,7 @@
             <h2 class="text-base font-semibold text-slate-900">Sumber Informasi per Program Studi</h2>
             <p class="mt-1 text-sm text-slate-600">Pendaftar menurut prodi pilihan 1, untuk melihat kanal yang paling efektif per prodi.</p>
         </div>
-        <div class="overflow-x-auto">
+        <div class="relative overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 text-xs text-slate-400">
                     <tr>
