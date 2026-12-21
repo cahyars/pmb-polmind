@@ -76,8 +76,8 @@
         @endforeach
     </div>
 
-    {{-- Registration Path Stats --}}
-    <div class="grid gap-5 md:grid-cols-3">
+    {{-- Registration Path Stats. grid-cols-1 (minmax(0, 1fr)) agar kolom tidak melebar mengikuti label panjang di HP. --}}
+    <div class="grid grid-cols-1 gap-3 sm:gap-5 md:grid-cols-3">
         @foreach(\App\Models\RegistrationPath::ordered()
             ->filter(fn ($path) => $path->is_active || ($registrationPathStats[$path->code] ?? 0) > 0)
             ->map(fn ($path) => [
@@ -96,8 +96,8 @@
 
                 <div class="min-w-0 flex-1">
                     <div class="flex items-baseline justify-between gap-3">
-                        <p class="truncate text-sm font-semibold text-slate-600">{{ $card['label'] }}</p>
-                        <p class="text-2xl font-bold tabular-nums {{ $card['class'] }}">{{ $number($card['value']) }}</p>
+                        <p class="min-w-0 text-sm font-semibold leading-snug text-slate-600">{{ $card['label'] }}</p>
+                        <p class="shrink-0 text-2xl font-bold tabular-nums {{ $card['class'] }}">{{ $number($card['value']) }}</p>
                     </div>
 
                     <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 {{ $card['class'] }}" aria-hidden="true">
