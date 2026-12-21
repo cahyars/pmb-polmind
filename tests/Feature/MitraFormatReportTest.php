@@ -201,13 +201,15 @@ class MitraFormatReportTest extends TestCase
         @unlink($path);
 
         $this->assertSame('SISWA SMK MITRA INDUSTRI DAN AFILIASI YANG BAYAR', $sheet->getCell('A1')->getValue());
-        $this->assertSame(['NO', 'NOMOR PENDAFTAR', 'NAMA', 'ASAL SEKOLAH', 'TANGGAL BAYAR', 'NOMINAL (Rp)', 'BUKTI'], $sheet->rangeToArray('A5:G5')[0]);
+        $this->assertSame(['NO', 'NOMOR PENDAFTAR', 'NAMA', 'ASAL SEKOLAH', 'TANGGAL BAYAR', 'NOMINAL (Rp)', 'BUKTI', 'STATUS REFUND'], $sheet->rangeToArray('A5:H5')[0]);
         $this->assertSame([1, $partner->registration_number, 'BUDI MITRA', 'SMKS MITRA INDUSTRI MM2100', '21 Oktober 2026'], array_slice($sheet->rangeToArray('A6:F6', null, false, false)[0], 0, 5));
         $this->assertEquals(300000, $sheet->getCell('F6')->getValue());
         $this->assertSame('SITI MITRA', $sheet->getCell('C7')->getValue());
         $this->assertSame('Tanpa berkas', $sheet->getCell('G7')->getValue());
         $this->assertSame('JUMLAH', $sheet->getCell('A8')->getValue());
         $this->assertEquals(600000, $sheet->getCell('F8')->getCalculatedValue());
+        $this->assertSame('Belum direfund', $sheet->getCell('H6')->getValue());
+        $this->assertSame('2 belum direfund', $sheet->getCell('H8')->getValue());
 
         // Gambar bukti tertanam di kolom Bukti baris pertama.
         $drawings = $sheet->getDrawingCollection();
@@ -215,6 +217,80 @@ class MitraFormatReportTest extends TestCase
         $this->assertSame('G6', $drawings[0]->getCoordinates());
 
         $this->assertDatabaseHas('activity_logs', ['action' => 'report.export']);
+    }
+
+    public function test_admin_marks_partner_payment_as_refunded_from_report(): void
+    {
+        $partner = $this->registerAt('2026-10-21 09:00', ['email' => 'mitra@example.com', 'full_name' => 'BUDI MITRA', 'school_name' => 'SMKS MITRA INDUSTRI MM2100']);
+        $payment = Payment::create([
+            'applicant_id' => $partner->id,
+            'invoice_id' => $partner->registrationInvoice->id,
+            'payment_number' => 'PAY/TEST/2',
+            'transfer_date' => '2026-10-21',
+            'amount' => 300000,
+            'status' => 'valid',
+        ]);
+        $rejected = Payment::create([
+            'applicant_id' => $partner->id,
+            'invoice_id' => $partner->registrationInvoice->id,
+            'payment_number' => 'PAY/TEST/3',
+            'amount' => 300000,
+            'status' => 'rejected',
+        ]);
+
+        $this->travelTo(Carbon::parse('2026-10-29 18:45'));
+        // Bendahara (Keuangan PMB) boleh menandai refund sendiri.
+        $finance = User::factory()->create(['role' => 'keuangan', 'name' => 'Bendahara']);
+        $reportUrl = route('admin.reports.show', ['section' => 'format-mitra', 'wave' => $this->wave->id, 'date' => '2026-10-29']);
+
+        $this->actingAs($finance, 'web')->get($reportUrl)
+            ->assertOk()
+            ->assertSee('STATUS REFUND')
+            ->assertSee('Belum direfund')
+            ->assertSee(route('admin.payments.refund', $payment))
+            ->assertSee('1 belum direfund');
+
+        $invoiceStatus = $partner->registrationInvoice->fresh()->status;
+
+        $this->actingAs($finance, 'web')->from($reportUrl)
+            ->patch(route('admin.payments.refund', $payment), ['refunded' => 1])
+            ->assertRedirect($reportUrl . '#refund-mitra')
+            ->assertSessionHas('success');
+
+        $payment->refresh();
+        $this->assertTrue($payment->refunded_at->eq(now()));
+        $this->assertSame('Bendahara', $payment->refunded_by_name);
+        // Status pembayaran tetap valid dan status invoice tidak ikut berubah.
+        $this->assertSame('valid', $payment->status);
+        $this->assertSame($invoiceStatus, $partner->registrationInvoice->fresh()->status);
+
+        $this->actingAs($finance, 'web')->get($reportUrl)
+            ->assertSee('Sudah direfund')
+            ->assertSee('29 Oktober 2026')
+            ->assertSee('Semua sudah direfund');
+
+        // Klik ganda tidak menggeser waktu refund.
+        $this->travel(5)->minutes();
+        $this->actingAs($finance, 'web')->from($reportUrl)->patch(route('admin.payments.refund', $payment), ['refunded' => 1]);
+        $this->assertTrue($payment->fresh()->refunded_at->eq(Carbon::parse('2026-10-29 18:45')));
+
+        // Membatalkan tanda refund.
+        $this->actingAs($finance, 'web')->from($reportUrl)
+            ->patch(route('admin.payments.refund', $payment), ['refunded' => 0])
+            ->assertRedirect($reportUrl . '#refund-mitra');
+        $this->assertNull($payment->fresh()->refunded_at);
+        $this->assertNull($payment->fresh()->refunded_by_name);
+
+        // Pembayaran yang tidak valid tidak bisa ditandai refund.
+        $this->actingAs($finance, 'web')->from($reportUrl)
+            ->patch(route('admin.payments.refund', $rejected), ['refunded' => 1])
+            ->assertSessionHasErrors();
+        $this->assertNull($rejected->fresh()->refunded_at);
+
+        // PIC SPMB tidak punya akses pembayaran.
+        $pic = User::factory()->create(['role' => 'pic_spmb']);
+        $this->actingAs($pic, 'web')->patch(route('admin.payments.refund', $payment), ['refunded' => 1])->assertForbidden();
+        $this->assertNull($payment->fresh()->refunded_at);
     }
 
     public function test_partner_school_matches_private_smks_naming(): void

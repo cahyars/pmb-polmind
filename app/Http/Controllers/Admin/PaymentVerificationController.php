@@ -160,6 +160,36 @@ class PaymentVerificationController extends Controller
      * Hapus riwayat pembayaran yang ditolak beserta bukti transfernya. Nomor
      * pembayaran dimundurkan agar bisa dipakai lagi.
      */
+    /**
+     * Tandai pembayaran valid sudah / belum dikembalikan (refund), dipakai pada tabel siswa mitra yang bayar
+     * di Report Format Mitra. Status pembayaran tetap 'valid' sehingga status invoice tidak ikut berubah.
+     */
+    public function refund(Request $request, Payment $payment)
+    {
+        if ($payment->status !== 'valid') {
+            return back()->withErrors('Hanya pembayaran valid yang dapat ditandai refund.');
+        }
+
+        $request->validate(['refunded' => ['required', 'boolean']]);
+        $refunded = $request->boolean('refunded');
+
+        // Nilai tujuan dikirim eksplisit (bukan toggle), jadi klik ganda tidak membalik status lagi.
+        if ($refunded !== ($payment->refunded_at !== null)) {
+            $payment->update([
+                'refunded_at' => $refunded ? now() : null,
+                'refunded_by_name' => $refunded ? $this->actorName() : null,
+            ]);
+        }
+
+        $label = $payment->payment_number . ' (' . $payment->applicant?->full_name . ')';
+
+        return back()
+            ->withFragment('refund-mitra')
+            ->with('success', $refunded
+                ? "Pembayaran {$label} ditandai sudah direfund."
+                : "Tanda refund pembayaran {$label} dibatalkan.");
+    }
+
     public function destroy(Payment $payment)
     {
         if ($payment->status !== 'rejected') {

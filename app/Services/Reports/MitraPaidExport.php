@@ -21,7 +21,7 @@ class MitraPaidExport
 {
     public const TITLE = 'SISWA SMK MITRA INDUSTRI DAN AFILIASI YANG BAYAR';
 
-    private const HEADERS = ['NO', 'NOMOR PENDAFTAR', 'NAMA', 'ASAL SEKOLAH', 'TANGGAL BAYAR', 'NOMINAL (Rp)', 'BUKTI'];
+    private const HEADERS = ['NO', 'NOMOR PENDAFTAR', 'NAMA', 'ASAL SEKOLAH', 'TANGGAL BAYAR', 'NOMINAL (Rp)', 'BUKTI', 'STATUS REFUND'];
 
     private const FILL_HEADER = '5C9BD5';
 
@@ -62,10 +62,10 @@ class MitraPaidExport
         foreach (array_values(array_filter($titles)) as $index => $title) {
             $row = $index + 1;
             $sheet->setCellValue("A{$row}", $title);
-            $sheet->mergeCells("A{$row}:G{$row}");
+            $sheet->mergeCells("A{$row}:H{$row}");
         }
-        $sheet->getStyle('A1:G3')->getFont()->setBold(true)->setSize(13);
-        $sheet->getStyle('A1:G3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('A1:H3')->getFont()->setBold(true)->setSize(13);
+        $sheet->getStyle('A1:H3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $header = self::HEADER_ROW;
         $sheet->fromArray(self::HEADERS, null, "A{$header}");
@@ -97,41 +97,53 @@ class MitraPaidExport
                 $sheet->setCellValue("G{$row}", $payment->proof_file_path ? 'Berkas tidak ditemukan' : 'Tanpa berkas');
             }
 
+            $refunded = $payment->refunded_at !== null;
+            $sheet->setCellValue("H{$row}", $refunded ? "Sudah direfund\n" . $payment->refunded_at->translatedFormat('d F Y') : 'Belum direfund');
+            // Warna sama dengan badge Status Refund di halaman: [isi, teks].
+            [$fill, $color] = $refunded ? ['F0FDF4', '15803D'] : ['FEF2F2', 'B91C1C'];
+            $sheet->getStyle("H{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($fill);
+            $sheet->getStyle("H{$row}")->getFont()->setBold(true)->getColor()->setRGB($color);
+
             $row++;
         }
 
         if ($report['partnerPaid']->isEmpty()) {
             $sheet->setCellValue("A{$row}", 'Tidak ada siswa mitra yang membayar formulir.');
-            $sheet->mergeCells("A{$row}:G{$row}");
+            $sheet->mergeCells("A{$row}:H{$row}");
             $row++;
         }
 
-        // Baris jumlah: total yang perlu direfund.
+        // Baris jumlah: total nominal dan sisa yang belum direfund.
         $total = $row;
         $sheet->setCellValue("A{$total}", 'JUMLAH');
         $sheet->mergeCells("A{$total}:E{$total}");
         $sheet->setCellValue("F{$total}", $report['partnerPaid']->isEmpty() ? 0 : '=SUM(F' . ($header + 1) . ':F' . ($total - 1) . ')');
+        $pending = $report['partnerPaid']->filter(fn (array $item) => $item['payment']->refunded_at === null)->count();
+        if ($report['partnerPaid']->isNotEmpty()) {
+            $sheet->setCellValue("H{$total}", $pending ? $pending . ' belum direfund' : 'Semua sudah direfund');
+        }
 
         // Gaya: header biru laporan sore, garis tipis, angka ribuan, baris jumlah kuning.
-        $table = "A{$header}:G{$total}";
+        $table = "A{$header}:H{$total}";
         $sheet->getStyle($table)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle($table)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("A{$header}:G{$header}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle("A{$header}:G{$header}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::FILL_HEADER);
-        $sheet->getStyle("A{$header}:G{$header}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setWrapText(true);
+        $sheet->getStyle("A{$header}:H{$header}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A{$header}:H{$header}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::FILL_HEADER);
+        $sheet->getStyle("A{$header}:H{$header}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setWrapText(true);
         $sheet->getRowDimension($header)->setRowHeight(30);
         $sheet->getStyle('A' . ($header + 1) . ":B{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle('E' . ($header + 1) . ":E{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('G' . ($header + 1) . ":G{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('G' . ($header + 1) . ":H{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('H' . ($header + 1) . ":H{$total}")->getAlignment()->setWrapText(true);
         $sheet->getStyle('C' . ($header + 1) . ':D' . ($total - 1))->getAlignment()->setWrapText(true);
         $sheet->getStyle("F{$header}:F{$total}")->getNumberFormat()->setFormatCode(self::MONEY);
-        $sheet->getStyle("A{$total}:G{$total}")->getFont()->setBold(true);
-        $sheet->getStyle("A{$total}:G{$total}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::FILL_TOTAL);
+        $sheet->getStyle("A{$total}:H{$total}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$total}:H{$total}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::FILL_TOTAL);
         $sheet->getStyle("A{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getRowDimension($total)->setRowHeight(22);
         $sheet->freezePane('A' . ($header + 1));
 
-        foreach (['A' => 5, 'B' => 19, 'C' => 32, 'D' => 34, 'E' => 19, 'F' => 15, 'G' => self::PROOF_COLUMN_WIDTH] as $letter => $width) {
+        foreach (['A' => 5, 'B' => 19, 'C' => 32, 'D' => 34, 'E' => 19, 'F' => 15, 'G' => self::PROOF_COLUMN_WIDTH, 'H' => 21] as $letter => $width) {
             $sheet->getColumnDimension($letter)->setWidth($width);
         }
 

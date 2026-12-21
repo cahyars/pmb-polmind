@@ -4,21 +4,30 @@
     $paid = $report['partnerPaid'];
     $paidTotal = $paid->sum(fn (array $item) => (float) $item['payment']->amount);
     $fileSuffix = \Illuminate\Support\Str::slug($report['wave']->name) . '-' . $report['date']->format('Y-m-d');
+    $pendingRefund = $paid->filter(fn (array $item) => ! $item['payment']->refunded_at)->count();
+    $canMarkRefund = (bool) auth('web')->user()?->canOpenRoute('admin.payments.refund');
 @endphp
 
 <style>
     .mx-paid tbody td { height: 30px; }
-    .mx-paid tbody td.mx-left { text-align: left; }
-    .mx-paid .mx-proof { display: block; margin: 6px auto; height: 110px; max-width: 150px; object-fit: contain; border: 1px solid #D9D9D9; }
+    .mx-paid tbody td.mx-left { text-align: left; white-space: normal; line-height: 1.35; padding: 4px 8px; }
+    .mx-paid .mx-proof { display: block; margin: 6px auto; height: 110px; max-width: 130px; object-fit: contain; border: 1px solid #D9D9D9; }
+    .mx-refund { display: inline-block; padding: 4px 12px; border: 1px solid; border-radius: 9999px; font: 700 12px/1.4 Arial, 'Liberation Sans', Helvetica, sans-serif; white-space: nowrap; }
+    button.mx-refund { cursor: pointer; }
+    button.mx-refund:hover { filter: brightness(0.94); }
+    .mx-refund-todo { background: #FEF2F2; color: #B91C1C; border-color: #FCA5A5; }
+    .mx-refund-done { background: #F0FDF4; color: #15803D; border-color: #86EFAC; }
+    .mx-refund-meta { margin-top: 4px; font-size: 11px; color: #4B5563; }
 </style>
 
-<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+<section id="refund-mitra" class="rounded-xl border border-slate-200 bg-white shadow-sm" style="scroll-margin-top: 96px">
     <div class="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h2 class="text-base font-bold text-slate-900">Siswa SMK Mitra Industri dan Afiliasi yang Bayar</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">
                 Formulir siswa mitra gratis, jadi pembayaran valid di bawah perlu direfund bendahara.
                 Data mengikuti gelombang dan tanggal H di atas.
+                @if($canMarkRefund)Klik badge Status Refund untuk mengubah statusnya.@endif
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -36,6 +45,12 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="mx-4 mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700" role="status">
+            {{ session('success') }}
+        </div>
+    @endif
+
     {{-- Klik bukti membuka pratinjau. Handler sengaja di luar #mitra-paid: atribut Alpine (@click) membuat
          serialisasi html-to-image tidak valid sehingga Download PNG gagal. --}}
     <div class="overflow-x-auto p-4"
@@ -49,8 +64,8 @@
 
             <table class="mx-sheet">
                 <colgroup>
-                    <col style="width: 42px"><col style="width: 140px"><col style="width: 260px"><col style="width: 250px">
-                    <col style="width: 150px"><col style="width: 112px"><col style="width: 170px">
+                    <col style="width: 42px"><col style="width: 130px"><col style="width: 210px"><col style="width: 210px">
+                    <col style="width: 135px"><col style="width: 100px"><col style="width: 150px"><col style="width: 140px">
                 </colgroup>
                 <thead>
                     <tr style="height: 44px">
@@ -61,11 +76,14 @@
                         <th class="mx-wrap">TANGGAL BAYAR</th>
                         <th class="mx-wrap">NOMINAL<br>(Rp)</th>
                         <th>BUKTI</th>
+                        <th class="mx-wrap">STATUS REFUND</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($paid as $item)
-                        @php($payment = $item['payment'])
+                        @php
+                            $payment = $item['payment'];
+                        @endphp
                         <tr>
                             <td>{{ $loop->iteration }}</td>
                             <td>{{ $item['applicant']->registration_number }}</td>
@@ -83,9 +101,35 @@
                                     -
                                 @endif
                             </td>
+                            <td>
+                                {{-- Form biasa tanpa atribut Alpine agar tetap aman untuk Download PNG. --}}
+                                @php
+                                    $refunded = (bool) $payment->refunded_at;
+                                    $badgeLabel = $refunded ? 'Sudah direfund' : 'Belum direfund';
+                                    $badgeClass = 'mx-refund ' . ($refunded ? 'mx-refund-done' : 'mx-refund-todo');
+                                    $who = $payment->payment_number . ' (' . $item['applicant']->full_name . ')';
+                                @endphp
+                                @if($canMarkRefund)
+                                    <form method="POST" action="{{ route('admin.payments.refund', $payment) }}"
+                                          onsubmit="return confirm({{ $refunded ? \Illuminate\Support\Js::from('Batalkan tanda refund ' . $who . '? Status kembali menjadi Belum direfund.') : \Illuminate\Support\Js::from('Tandai pembayaran ' . $who . ' sudah direfund?') }})">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="refunded" value="{{ $refunded ? 0 : 1 }}">
+                                        <button type="submit" class="{{ $badgeClass }}"
+                                                title="{{ $refunded ? 'Ditandai ' . $payment->refunded_by_name . ' pada ' . $payment->refunded_at->translatedFormat('d F Y H.i') . '. Klik untuk membatalkan.' : 'Klik bila uang sudah dikembalikan ke camaba.' }}">
+                                            {{ $badgeLabel }}
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="{{ $badgeClass }}">{{ $badgeLabel }}</span>
+                                @endif
+                                @if($refunded)
+                                    <div class="mx-refund-meta">{{ $payment->refunded_at->translatedFormat('d F Y') }}</div>
+                                @endif
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7">Tidak ada siswa mitra yang membayar formulir.</td></tr>
+                        <tr><td colspan="8">Tidak ada siswa mitra yang membayar formulir.</td></tr>
                     @endforelse
                 </tbody>
                 <tfoot>
@@ -93,6 +137,7 @@
                         <td colspan="5" class="mx-yellow">JUMLAH</td>
                         <td class="mx-yellow" style="text-align: right">{{ $paidTotal > 0 ? number_format($paidTotal, 0, '.', ',') : '-' }}</td>
                         <td class="mx-yellow"></td>
+                        <td class="mx-yellow">{{ $paid->isEmpty() ? '' : ($pendingRefund ? $pendingRefund . ' belum direfund' : 'Semua sudah direfund') }}</td>
                     </tr>
                 </tfoot>
             </table>

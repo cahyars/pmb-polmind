@@ -28,11 +28,14 @@ class Payment extends Model
         'admin_note',
         'verified_at',
         'verified_by_name',
+        'refunded_at',
+        'refunded_by_name',
     ];
 
     protected $casts = [
         'transfer_date' => 'date',
         'verified_at' => 'datetime',
+        'refunded_at' => 'datetime',
         'amount' => 'decimal:2',
     ];
 

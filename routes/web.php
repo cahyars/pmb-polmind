@@ -225,6 +225,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
     Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('payments.index');
     Route::patch('/payments/{payment}/accept', [PaymentVerificationController::class, 'accept'])->name('payments.accept');
     Route::patch('/payments/{payment}/reject', [PaymentVerificationController::class, 'reject'])->name('payments.reject');
+    Route::patch('/payments/{payment}/refund', [PaymentVerificationController::class, 'refund'])->name('payments.refund');
     Route::delete('/payments/{payment}', [PaymentVerificationController::class, 'destroy'])->name('payments.destroy');
     Route::get('/payments/{payment}/kwitansi', [AdminPrintController::class, 'receipt'])->name('payments.receipt');
     Route::get('/invoices/{invoice}/cetak', [AdminPrintController::class, 'invoice'])->name('invoices.print');
