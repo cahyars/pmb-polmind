@@ -276,6 +276,44 @@ class PaymentFlowTest extends TestCase
         $this->assertSame('A120270002', $applicant->refresh()->registration_number);
     }
 
+    public function test_admin_searches_payment_queue_by_applicant_or_sender_name(): void
+    {
+        $admin = User::factory()->create();
+        $first = $this->registerApplicant(['email' => 'budi@example.com', 'full_name' => 'Budi Santoso']);
+        $second = $this->registerApplicant(['email' => 'citra@example.com', 'full_name' => 'Citra Lestari']);
+
+        foreach ([[$first, 'Wasiman', 'PAY/TEST/1'], [$second, 'Ratih Asriani', 'PAY/TEST/2']] as [$applicant, $sender, $number]) {
+            Payment::create([
+                'applicant_id' => $applicant->id,
+                'invoice_id' => $applicant->registrationInvoice->id,
+                'payment_number' => $number,
+                'sender_name' => $sender,
+                'amount' => 300000,
+                'status' => 'waiting_verification',
+            ]);
+        }
+
+        // Search bar di samping badge jumlah data: filter lain yang aktif ikut terbawa.
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.payments.index', ['status' => 'waiting_verification']))
+            ->assertOk()
+            ->assertSee('Cari nama camaba / pengirim...')
+            ->assertSee('<input type="hidden" name="status" value="waiting_verification">', false)
+            ->assertSee('2 Data')
+            ->assertSee('&rarr; 100% jika valid', false);
+
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.payments.index', ['keyword' => 'Wasiman']))
+            ->assertSee('PAY/TEST/1')
+            ->assertDontSee('PAY/TEST/2')
+            ->assertSee('1 Data');
+
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.payments.index', ['keyword' => 'citra']))
+            ->assertSee('PAY/TEST/2')
+            ->assertDontSee('PAY/TEST/1');
+    }
+
     private function register(string $email = 'ammar@example.com'): Applicant
     {
         return $this->registerApplicant(['email' => $email]);

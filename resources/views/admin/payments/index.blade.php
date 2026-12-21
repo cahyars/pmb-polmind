@@ -23,24 +23,6 @@
         're_registration' => 'Daftar Ulang',
     ];
 
-    $invoiceStatusLabels = [
-        'unpaid' => 'Belum Bayar',
-        'waiting_verification' => 'Menunggu Verifikasi',
-        'partial' => 'Belum Lunas',
-        'paid' => 'Lunas',
-        'rejected' => 'Ditolak',
-        'cancelled' => 'Dibatalkan',
-    ];
-
-    $invoiceStatusClasses = [
-        'unpaid' => 'bg-yellow-100 text-yellow-700',
-        'waiting_verification' => 'bg-yellow-100 text-yellow-700',
-        'partial' => 'bg-blue-100 text-polmind-blue',
-        'paid' => 'bg-green-100 text-green-700',
-        'rejected' => 'bg-red-100 text-red-700',
-        'cancelled' => 'bg-red-100 text-red-700',
-    ];
-
 @endphp
 
 <div class="space-y-8">
@@ -202,9 +184,9 @@
         </form>
     </div>
 
-    {{-- Table --}}
+    {{-- Table: ringkas agar muat tanpa geser samping di layar laptop (min-w hanya untuk layar sempit). --}}
     <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 md:flex-row md:items-center">
+        <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 lg:flex-row lg:items-center">
             <div>
                 <h2 class="text-base font-semibold text-slate-900">Antrian Verifikasi Pembayaran</h2>
                 <p class="mt-2 text-sm leading-6 text-slate-600">
@@ -212,23 +194,40 @@
                 </p>
             </div>
 
-            <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-polmind-blue">
-                {{ $payments->total() }} Data
-            </span>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <span class="w-fit shrink-0 rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-polmind-blue">
+                    {{ $payments->total() }} Data
+                </span>
+
+                {{-- Cari nama camaba / pengirim; filter lain yang sedang aktif ikut terbawa. --}}
+                <form action="{{ route('admin.payments.index') }}" method="GET" role="search" class="relative sm:w-72">
+                    @foreach(request()->except(['keyword', 'page']) as $name => $value)
+                        @if(is_scalar($value) && filled($value))
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endif
+                    @endforeach
+                    <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" stroke-width="2" />
+                    <input type="search"
+                           name="keyword"
+                           value="{{ request('keyword') }}"
+                           placeholder="Cari nama camaba / pengirim..."
+                           aria-label="Cari nama camaba atau nama pengirim"
+                           class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
+                </form>
+            </div>
         </div>
 
         <div class="relative overflow-x-auto">
-            <table class="w-full min-w-[1450px] text-left text-sm">
+            <table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="border-b border-slate-200 bg-white text-xs text-slate-400 [&_th]:font-medium">
                     <tr>
-                        <th class="px-5 py-3.5">No</th>
-                        <th class="px-5 py-3.5">Camaba</th>
-                        <th class="px-5 py-3.5">Invoice</th>
-                        <th class="px-5 py-3.5">Progress Tagihan</th>
-                        <th class="px-5 py-3.5">Pembayaran Ini</th>
-                        <th class="px-5 py-3.5">Pengirim</th>
-                        <th class="px-5 py-3.5">Status</th>
-                        <th class="px-5 py-3.5 text-right">Aksi</th>
+                        <th class="py-3 pl-5 pr-2">No</th>
+                        <th class="min-w-44 px-3 py-3">Camaba</th>
+                        <th class="px-3 py-3">Progress</th>
+                        <th class="px-3 py-3">Pembayaran Ini</th>
+                        <th class="px-3 py-3">Pengirim</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="py-3 pl-3 pr-5 text-right">Aksi</th>
                     </tr>
                 </thead>
 
@@ -248,11 +247,24 @@
 
                             $remainingAfterValidation = max(0, $totalAmount - $afterValidationPaid);
 
-                            $progressPercentage = $totalAmount > 0
-                                ? min(100, round(($validPaidAmount / $totalAmount) * 100))
-                                : 0;
+                            $percentOf = fn ($amount) => $totalAmount > 0 ? (int) min(100, round($amount / $totalAmount * 100)) : 0;
+                            $progressPercentage = $percentOf($validPaidAmount);
+                            $afterValidationPercentage = $percentOf($afterValidationPaid);
 
                             $willFullyPaid = $payment->status === 'waiting_verification' && $remainingAfterValidation <= 0;
+
+                            // Kolom Progress cukup persentase; rincian nominal ada di tooltip.
+                            $rupiahShort = fn ($amount) => 'Rp' . number_format($amount, 0, ',', '.');
+                            [$progressLabel, $progressClass, $progressDetail] = match (true) {
+                                $payment->status === 'waiting_verification' => [
+                                    'Menunggu verifikasi',
+                                    'text-yellow-700',
+                                    $willFullyPaid ? 'Jika divalidasi: lunas' : 'Jika divalidasi: sisa ' . $rupiahShort($remainingAfterValidation),
+                                ],
+                                $remainingNow <= 0 && $totalAmount > 0 => ['Lunas', 'text-green-700', $rupiahShort($validPaidAmount) . ' terbayar'],
+                                $validPaidAmount > 0 => ['Cicilan', 'text-polmind-blue', 'Sisa ' . $rupiahShort($remainingNow) . ' dari ' . $rupiahShort($totalAmount)],
+                                default => ['Belum dibayar', 'text-red-600', 'Sisa ' . $rupiahShort($remainingNow)],
+                            };
 
                             $proofUrl = $payment->proof_file_path
                                 ? route('admin.payments.proof', $payment)
@@ -262,89 +274,44 @@
                         @endphp
 
                         <tr class="align-top transition hover:bg-slate-50">
-                            <td class="px-5 py-3.5 text-slate-500">{{ $payments->firstItem() + $loop->index }}</td>
-                            <td class="px-5 py-3.5">
+                            <td class="py-3 pl-5 pr-2 text-slate-500">{{ $payments->firstItem() + $loop->index }}</td>
+                            <td class="px-3 py-3">
                                 <p class="font-bold text-polmind-blue">
                                     {{ $payment->applicant?->registration_number }}
                                 </p>
-                                <p class="mt-1 font-semibold text-slate-800">
+                                <p class="mt-0.5 font-semibold text-slate-800">
                                     {{ $payment->applicant?->full_name }}
                                 </p>
-                                <p class="mt-1 text-xs text-slate-500">
+                                <p class="mt-0.5 text-xs text-slate-500">
                                     {{ $payment->applicant?->studyProgram?->code ?? '-' }}
                                     ·
                                     {{ $payment->applicant?->classType?->name ?? '-' }}
                                 </p>
 
-                                <span class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold {{ \App\Models\RegistrationPath::badgeClass($registrationPath) }}">
+                                <span class="mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ \App\Models\RegistrationPath::badgeClass($registrationPath) }}">
                                     {{ $payment->applicant?->registration_path_label ?? 'Umum' }}
                                 </span>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <p class="font-semibold text-slate-800">
-                                    {{ $invoice?->invoice_number ?? '-' }}
-                                </p>
-
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    <span class="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-polmind-blue">
-                                        {{ $invoiceTypeLabels[$invoice?->type] ?? '-' }}
-                                    </span>
-
-                                    <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $invoiceStatusClasses[$invoice?->status] ?? 'bg-slate-100 text-slate-600' }}">
-                                        {{ $invoiceStatusLabels[$invoice?->status] ?? str_replace('_', ' ', ucfirst($invoice?->status ?? '-')) }}
-                                    </span>
-                                </div>
-
-                                <p class="mt-3 text-xs text-slate-500">
-                                    Total:
-                                    <span class="font-bold text-slate-700">
-                                        Rp{{ number_format($totalAmount, 0, ',', '.') }}
-                                    </span>
-                                </p>
+                            <td class="px-3 py-3" title="{{ $progressLabel }} · {{ $progressDetail }} · Total tagihan {{ $rupiahShort($totalAmount) }}">
+                                <p class="text-base font-bold tabular-nums {{ $progressClass }}">{{ $progressPercentage }}%</p>
+                                @if($payment->status === 'waiting_verification')
+                                    <p class="mt-0.5 whitespace-nowrap text-[11px] font-semibold text-slate-500">&rarr; {{ $afterValidationPercentage }}% jika valid</p>
+                                @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                {{-- Satu status terbaru: menunggu verifikasi, lunas, cicilan, atau belum dibayar. --}}
-                                @php
-                                    $rupiahShort = fn ($amount) => 'Rp' . number_format($amount, 0, ',', '.');
-
-                                    [$progressLabel, $progressClass, $progressDetail] = match (true) {
-                                        $payment->status === 'waiting_verification' => [
-                                            'Menunggu verifikasi',
-                                            'text-yellow-700',
-                                            $willFullyPaid ? 'Jika divalidasi: lunas' : 'Jika divalidasi: sisa ' . $rupiahShort($remainingAfterValidation),
-                                        ],
-                                        $remainingNow <= 0 && $totalAmount > 0 => ['Lunas', 'text-green-700', $rupiahShort($validPaidAmount) . ' terbayar'],
-                                        $validPaidAmount > 0 => ['Cicilan', 'text-polmind-blue', 'Sisa ' . $rupiahShort($remainingNow) . ' dari ' . $rupiahShort($totalAmount)],
-                                        default => ['Belum dibayar', 'text-red-600', 'Sisa ' . $rupiahShort($remainingNow)],
-                                    };
-                                @endphp
-
-                                <div class="w-52">
-                                    <div class="flex items-baseline justify-between gap-2 text-xs">
-                                        <p class="font-bold {{ $progressClass }}">{{ $progressLabel }}</p>
-                                        <p class="font-semibold text-slate-500">{{ $progressPercentage }}%</p>
-                                    </div>
-                                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                                        <div class="h-full rounded-full {{ $remainingNow <= 0 ? 'bg-green-600' : 'bg-polmind-blue' }}" style="width: {{ $progressPercentage }}%"></div>
-                                    </div>
-                                    <p class="mt-1.5 text-xs text-slate-500">{{ $progressDetail }}</p>
-                                </div>
-                            </td>
-
-                            <td class="px-5 py-3.5">
-                                <p class="font-semibold text-slate-800">
+                            <td class="px-3 py-3">
+                                <p class="whitespace-nowrap text-xs font-semibold text-slate-500">
                                     {{ $payment->payment_number }}
                                 </p>
 
-                                <p class="mt-2 text-xs text-slate-500">
-                                    Tgl Transfer:
-                                    {{ $payment->transfer_date?->format('d/m/Y') ?? '-' }}
+                                <p class="mt-0.5 text-base font-bold text-slate-900">
+                                    Rp{{ number_format($payment->amount, 0, ',', '.') }}
                                 </p>
 
-                                <p class="mt-3 text-base font-semibold text-slate-900">
-                                    Rp{{ number_format($payment->amount, 0, ',', '.') }}
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    {{ $invoiceTypeLabels[$invoice?->type] ?? '-' }}
+                                    · Transfer {{ $payment->transfer_date?->format('d/m/Y') ?? '-' }}
                                 </p>
 
                                 @if($payment->allocations->isNotEmpty())
@@ -354,53 +321,45 @@
                                         @endforeach
                                     </ul>
                                 @endif
-
-                                @if($payment->proof_file_name)
-                                    <p class="mt-2 max-w-48 truncate text-xs text-slate-500">
-                                        {{ $payment->proof_file_name }}
-                                    </p>
-                                @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
+                            <td class="px-3 py-3">
                                 <p class="font-semibold text-slate-700">
                                     {{ $payment->sender_name ?? '-' }}
                                 </p>
 
-                                <p class="mt-1 text-xs text-slate-500">
+                                <p class="mt-0.5 max-w-56 text-xs text-slate-500">
                                     {{ $payment->sender_bank ?? '-' }}
+                                    @if($payment->paymentMethod)
+                                        &rarr; <span class="font-semibold text-slate-700">{{ $payment->paymentMethod->label }}</span>
+                                    @endif
                                 </p>
-
-                                @if($payment->paymentMethod)
-                                    <p class="mt-1 text-xs text-slate-500">
-                                        Ke: <span class="font-semibold text-slate-700">{{ $payment->paymentMethod->label }}</span>
-                                    </p>
-                                @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $statusClasses[$payment->status] ?? 'bg-slate-100 text-slate-600' }}">
+                            <td class="px-3 py-3">
+                                <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $statusClasses[$payment->status] ?? 'bg-slate-100 text-slate-600' }}">
                                     {{ $statusLabels[$payment->status] ?? $payment->status }}
                                 </span>
 
                                 @if($payment->verified_at)
-                                    <p class="mt-2 text-xs text-slate-500">
+                                    <p class="mt-1 whitespace-nowrap text-[11px] text-slate-500">
                                         {{ $payment->verified_at->format('d/m/Y H:i') }}
                                     </p>
                                 @endif
 
                                 @if($payment->admin_note)
                                     {{-- Merah hanya untuk alasan penolakan; catatan lain (mis. bayar di kampus) netral. --}}
-                                    <div class="mt-3 rounded-lg border p-3 text-xs leading-5 {{ $payment->status === 'rejected' ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-600' }}">
+                                    <div class="mt-2 max-w-56 rounded-lg border p-2 text-xs leading-5 {{ $payment->status === 'rejected' ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-600' }}">
                                         <p class="font-bold">Catatan</p>
-                                        <p class="mt-1">{{ $payment->admin_note }}</p>
+                                        <p class="mt-0.5">{{ $payment->admin_note }}</p>
                                     </div>
                                 @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                @if($payment->invoice)
-                                    <div class="mb-2 flex justify-end gap-1.5">
+                            <td class="py-3 pl-3 pr-5">
+                                {{-- Tombol kecil yang membungkus jadi dua baris agar kolom aksi tetap sempit. --}}
+                                <div class="ml-auto flex max-w-44 flex-wrap justify-end gap-1.5">
+                                    @if($payment->invoice)
                                         <a href="{{ route('admin.invoices.print', $payment->invoice) }}" target="_blank" rel="noopener"
                                            title="Cetak invoice {{ $payment->invoice->invoice_number }}"
                                            class="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
@@ -416,19 +375,18 @@
                                                 Kwitansi
                                             </a>
                                         @endif
-                                    </div>
-                                @endif
+                                    @endif
 
-                                <div class="flex justify-end gap-2">
                                     <a href="{{ url('/admin/applicants/' . $payment->applicant?->registration_number) }}"
-                                       class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                                       class="rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50">
                                         Detail
                                     </a>
 
                                     @if($proofUrl)
                                         <a href="{{ $proofUrl }}"
                                            @click.prevent="$store.preview.show($el.href, @js(basename($payment->proof_file_path)))"
-                                           class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-polmind-blue transition hover:bg-blue-100">
+                                           title="{{ $payment->proof_file_name }}"
+                                           class="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-polmind-blue transition hover:bg-blue-100">
                                             Bukti
                                         </a>
                                     @endif
@@ -441,14 +399,14 @@
                                             @method('PATCH')
 
                                             <button type="submit"
-                                                    class="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-green-700">
+                                                    class="rounded-md bg-green-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-green-700">
                                                 Valid
                                             </button>
                                         </form>
 
                                         <button type="button"
                                                 onclick="document.getElementById('reject-payment-form-{{ $payment->id }}').classList.toggle('hidden')"
-                                                class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700">
+                                                class="rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-red-700">
                                             Tolak
                                         </button>
                                     @elseif($payment->status === 'rejected')
@@ -468,14 +426,10 @@
                                             @method('DELETE')
 
                                             <button type="submit"
-                                                    class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
+                                                    class="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100">
                                                 Hapus
                                             </button>
                                         </form>
-                                    @else
-                                        <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
-                                            Selesai
-                                        </span>
                                     @endif
                                 </div>
 
@@ -483,7 +437,7 @@
                                     <form id="reject-payment-form-{{ $payment->id }}"
                                           action="{{ route('admin.payments.reject', $payment) }}"
                                           method="POST"
-                                          class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3">
+                                          class="ml-auto mt-2 hidden max-w-56 rounded-lg border border-red-200 bg-red-50 p-2">
                                         @csrf
                                         @method('PATCH')
 
@@ -496,12 +450,12 @@
                                         <div class="mt-2 flex justify-end gap-2">
                                             <button type="button"
                                                     onclick="document.getElementById('reject-payment-form-{{ $payment->id }}').classList.add('hidden')"
-                                                    class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                                                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
                                                 Batal
                                             </button>
 
                                             <button type="submit"
-                                                    class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white">
+                                                    class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white">
                                                 Simpan Tolak
                                             </button>
                                         </div>
@@ -511,7 +465,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-12 text-center">
+                            <td colspan="7" class="px-6 py-12 text-center">
                                 <p class="text-sm font-semibold text-slate-600">
                                     Tidak ada data pembayaran ditemukan.
                                 </p>
