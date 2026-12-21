@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\AdmissionWave;
 use App\Models\Applicant;
+use App\Models\Payment;
 use App\Models\PmbYear;
 use App\Models\StudyProgram;
 use Illuminate\Support\Carbon;
@@ -73,7 +74,29 @@ class MitraFormatReport
             'totals' => self::counts($applicants, $programs),
             'verified' => $verified,
             'unverified' => $applicants->count() - $verified,
+            'partnerPaid' => self::partnerPaid($applicants),
         ];
+    }
+
+    /**
+     * Siswa SMK Mitra Industri / Afiliasi yang terlanjur membayar formulir (pembayaran valid).
+     * Formulir mereka seharusnya gratis, jadi daftar ini dikirim ke bendahara untuk refund.
+     *
+     * @return Collection<int, array{applicant: Applicant, payment: Payment, paid_on: Carbon}>
+     */
+    private static function partnerPaid(Collection $applicants): Collection
+    {
+        return $applicants
+            ->filter(fn (Applicant $applicant) => DailyRecap::isPartnerSchool($applicant->education?->school_name))
+            ->flatMap(fn (Applicant $applicant) => ($applicant->registrationInvoice?->payments ?? collect())
+                ->where('status', 'valid')
+                ->map(fn (Payment $payment) => [
+                    'applicant' => $applicant,
+                    'payment' => $payment,
+                    'paid_on' => ($payment->transfer_date ?? $payment->created_at)->copy()->startOfDay(),
+                ]))
+            ->sort(fn (array $a, array $b) => [$a['paid_on'], $a['payment']->id] <=> [$b['paid_on'], $b['payment']->id])
+            ->values();
     }
 
     /**

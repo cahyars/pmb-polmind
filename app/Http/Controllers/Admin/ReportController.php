@@ -13,6 +13,7 @@ use App\Models\StudyProgram;
 use App\Services\ActivityLogger;
 use App\Services\Reports\ApplicantReport;
 use App\Services\Reports\MitraFormatReport;
+use App\Services\Reports\MitraPaidExport;
 use App\Services\Reports\PaymentRecap;
 use App\Services\Reports\PaymentRecapExport;
 use App\Services\Reports\ReportFilter;
@@ -21,6 +22,7 @@ use App\Services\Reports\SelectionReport;
 use App\Services\Reports\SourceReport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class ReportController extends Controller
 {
@@ -74,6 +76,44 @@ class ReportController extends Controller
      */
     private function mitraFormat(Request $request)
     {
+        [$waves, $report] = $this->mitraReport($request);
+
+        return view('admin.reports.format-mitra', [
+            'report' => $report,
+            'section' => 'format-mitra',
+            'sections' => self::SECTIONS,
+            'filters' => [],
+            'waves' => $waves,
+        ]);
+    }
+
+    /**
+     * Excel daftar siswa SMK Mitra Industri / Afiliasi yang terlanjur bayar formulir, untuk refund oleh bendahara.
+     */
+    public function exportMitraPaid(Request $request)
+    {
+        [, $report] = $this->mitraReport($request);
+
+        abort_unless($report, 404);
+
+        ActivityLogger::record('report.export', 'Mengunduh daftar siswa mitra yang bayar formulir (Excel)', ['changes' => [
+            ['label' => 'Gelombang', 'old' => null, 'new' => $report['wave']->name],
+            ['label' => 'Sampai tanggal', 'old' => null, 'new' => $report['date']->toDateString()],
+        ]]);
+
+        return MitraPaidExport::download(
+            $report,
+            'siswa-mitra-bayar-formulir-' . str($report['wave']->name)->slug() . '-' . $report['date']->format('Y-m-d') . '.xlsx'
+        );
+    }
+
+    /**
+     * Gelombang dan laporan Format Mitra sesuai filter (gelombang, hari H, baris tanggal).
+     *
+     * @return array{0: Collection<int, AdmissionWave>, 1: ?array}
+     */
+    private function mitraReport(Request $request): array
+    {
         $validated = $request->validate([
             'wave' => ['nullable', 'integer'],
             'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -86,15 +126,12 @@ class ReportController extends Controller
             ?? $waves->firstWhere('id', AdmissionWave::current($pmbYear)?->id)
             ?? $waves->last();
 
-        return view('admin.reports.format-mitra', [
-            'report' => $wave
+        return [
+            $waves,
+            $wave
                 ? MitraFormatReport::build($pmbYear, $wave, Carbon::parse($validated['date'] ?? today()), ($validated['range'] ?? 'week') === 'all')
                 : null,
-            'section' => 'format-mitra',
-            'sections' => self::SECTIONS,
-            'filters' => [],
-            'waves' => $waves,
-        ]);
+        ];
     }
 
     public function exportPayments(Request $request)

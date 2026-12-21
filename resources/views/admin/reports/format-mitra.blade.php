@@ -55,7 +55,7 @@
         <p class="mt-3 text-xs leading-5 text-slate-500">
             Satu baris = satu hari rekap yang ditutup pukul 16.30 WIB, sama dengan Rekap Harian WhatsApp. Baris Jumlah dan Total tetap akumulasi sejak awal gelombang.
             Mitra Industri / Afiliasi = pendaftar lulusan SMK Mitra Industri, gratis sehingga hanya dicatat jumlahnya.
-            Total Uang hanya dari pendaftar umum yang pembayaran formulirnya sudah valid.
+            Total Uang hanya dari pendaftar umum yang pembayaran formulirnya sudah valid; siswa mitra yang terlanjur bayar ada di tabel paling bawah untuk direfund.
         </p>
     </form>
 
@@ -67,6 +67,8 @@
         <div class="relative overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             @include('admin.reports.partials.mitra-sheets', ['report' => $report])
         </div>
+
+        @include('admin.reports.partials.mitra-paid', ['report' => $report])
     @endif
 </div>
 

@@ -306,6 +306,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
         ->name('reports.export-applicants');
     Route::get('/reports/export/pembayaran', [ReportController::class, 'exportPayments'])
         ->name('reports.export-payments');
+    Route::get('/reports/export/mitra-bayar', [ReportController::class, 'exportMitraPaid'])
+        ->name('reports.export-mitra-paid');
     Route::get('/reports/{section}', [ReportController::class, 'show'])
         ->whereIn('section', array_keys(ReportController::SECTIONS))
         ->name('reports.show');
