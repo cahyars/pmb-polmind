@@ -30,17 +30,20 @@
                 @if($canMarkRefund)Klik badge Status Refund untuk mengubah statusnya.@endif
             </p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex shrink-0 gap-2">
+            {{-- Tanpa [data-label]: teks tetap "PNG" saat gambar disiapkan, tombol cukup redup (disabled). --}}
             <button type="button" data-download-report="mitra-paid"
                     data-filename="siswa-mitra-bayar-formulir-{{ $fileSuffix }}.png"
+                    title="Download PNG" aria-label="Download PNG"
                     class="inline-flex items-center justify-center gap-2 rounded-lg bg-polmind-yellow px-4 py-2.5 text-sm font-bold text-polmind-blue-dark transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70">
                 <x-icon name="download" class="h-4 w-4" stroke-width="2" />
-                <span data-label>Download PNG</span>
+                PNG
             </button>
             <a href="{{ route('admin.reports.export-mitra-paid', ['wave' => $report['wave']->id, 'date' => $report['date']->toDateString()]) }}"
+               title="Export Excel (XLSX)" aria-label="Export Excel (XLSX)"
                class="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-green-700">
                 <x-icon name="download" class="h-4 w-4" stroke-width="2" />
-                Export Excel
+                XLSX
             </a>
         </div>
     </div>
