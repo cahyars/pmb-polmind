@@ -15,7 +15,8 @@
     @endif
 
     {{-- Kartu Statistik Pemasukan --}}
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    {{-- Empat kolom baru di layar lebar (xl) agar nominal miliaran tetap muat di kartunya. --}}
+    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {{-- Total Kas Masuk --}}
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <div class="flex items-center justify-between">

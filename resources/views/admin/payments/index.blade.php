@@ -39,8 +39,8 @@
         </div>
     @endif
 
-    {{-- Summary Cards --}}
-    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+    {{-- Summary Cards. Total Masuk dapat dua kolom agar nominal besar (hingga miliaran) tidak meluber dari kartunya. --}}
+    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-6">
         @foreach([
             [
                 'label' => 'Menunggu Validasi',
@@ -71,11 +71,12 @@
                 'value' => 'Rp' . number_format($totalValidAmount, 0, ',', '.'),
                 'desc' => 'Nominal valid',
                 'class' => 'text-polmind-blue',
+                'span' => 'sm:col-span-2',
             ],
         ] as $card)
-            <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="min-w-0 rounded-lg border border-slate-200 bg-white p-6 shadow-sm {{ $card['span'] ?? '' }}">
                 <p class="text-sm font-semibold text-slate-500">{{ $card['label'] }}</p>
-                <p class="mt-3 text-3xl font-bold {{ $card['class'] }}">{{ $card['value'] }}</p>
+                <p class="mt-3 text-3xl font-bold tabular-nums {{ $card['class'] }}">{{ $card['value'] }}</p>
                 <p class="mt-2 text-xs font-medium text-slate-500">{{ $card['desc'] }}</p>
             </div>
         @endforeach
