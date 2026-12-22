@@ -59,7 +59,7 @@ class PrintDocumentsTest extends TestCase
 
         $this->actingAs($applicant, 'applicant')
             ->get('/camaba/pembayaran')
-            ->assertSee('Cetak Kwitansi')
+            ->assertSee('Kwitansi')
             ->assertSee(route('camaba.print.receipt', $payment), false);
 
         $this->actingAs($applicant, 'applicant')

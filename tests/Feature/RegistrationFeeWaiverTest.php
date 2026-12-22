@@ -66,7 +66,9 @@ class RegistrationFeeWaiverTest extends TestCase
         $this->actingAs($applicant, 'applicant')
             ->get('/camaba/pembayaran')
             ->assertSee('Formulir Gratis')
-            ->assertSee('Dibebaskan');
+            ->assertSee('Dibebaskan')
+            // Formulir gratis tidak menyisakan tagihan di ringkasan.
+            ->assertSee('text-polmind-yellow">Rp0</p>', false);
 
         $this->actingAs($applicant, 'applicant')
             ->get('/camaba/biodata')

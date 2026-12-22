@@ -59,6 +59,7 @@
                     'url' => '/camaba/upload-berkas',
                     'icon' => 'document-text',
                     'active' => request()->is('camaba/upload-berkas*'),
+                    'done' => $registrationPaid && ($journey?->documentsComplete() ?? false),
                 ],
                 [
                     'label' => 'Pembayaran',
@@ -191,6 +192,11 @@
 
                             @if($locked)
                                 <x-icon name="lock" class="h-4 w-4 shrink-0" />
+                            @elseif($menu['done'] ?? false)
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-500 text-white" title="Lengkap">
+                                    <x-icon name="check-mark" stroke-width="3.5" class="h-2.5 w-2.5" />
+                                    <span class="sr-only">Lengkap</span>
+                                </span>
                             @elseif(($menu['badge'] ?? 0) > 0)
                                 <span class="inline-flex min-w-6 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
                                     {{ $menu['badge'] > 99 ? '99+' : $menu['badge'] }}

@@ -36,6 +36,9 @@
 
     $rupiah = fn ($amount) => 'Rp' . number_format((float) $amount, 0, ',', '.');
 
+    // Tombol cetak/lihat yang ringkas: Invoice, Kwitansi, Bukti.
+    $printButtonClass = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-polmind-blue transition hover:border-polmind-blue/40 hover:bg-blue-50';
+
     // Kartu per tagihan: Formulir satu kartu, Daftar Ulang satu kartu per komponen (UKT, SPI, ...)
     // agar camaba bisa membayar komponen satu per satu atau sekaligus.
     $cards = collect();
@@ -88,7 +91,8 @@
 
         $validPaid = (float) $invoice->payments->where('status', 'valid')->sum('amount');
         $waitingPaid = (float) $invoice->payments->where('status', 'waiting_verification')->sum('amount');
-        $remaining = max(0, (float) $invoice->total_amount - $validPaid);
+        // Tagihan lunas (termasuk formulir yang digratiskan) tidak menyisakan tagihan.
+        $remaining = $status === 'paid' ? 0 : max(0, (float) $invoice->total_amount - $validPaid);
         $latestPayment = $invoice->payments->sortByDesc('created_at')->first();
 
         $cards->push([
@@ -210,9 +214,9 @@
                     </details>
                 @endif
                 <a href="{{ route('camaba.print.invoice', $invoice) }}" target="_blank" rel="noopener"
-                   class="mt-2 inline-flex items-center gap-2 text-xs font-bold text-polmind-blue hover:underline">
-                    <x-icon name="document-text" class="h-4 w-4" />
-                    Cetak Invoice Daftar Ulang
+                   class="{{ $printButtonClass }} mt-3">
+                    <x-icon name="printer" class="h-4 w-4" />
+                    Invoice
                 </a>
             </div>
         @endif
@@ -343,76 +347,96 @@
                     @endif
                 @endif
 
-                {{-- Aksi sekunder: cetak invoice & riwayat --}}
-                <div class="flex flex-col gap-3 border-t border-slate-100 pt-4">
-                    @if($isRegistration && $status !== 'cancelled')
-                        <a href="{{ route('camaba.print.invoice', $invoice) }}" target="_blank" rel="noopener"
-                           class="inline-flex w-fit items-center gap-2 text-sm font-bold text-polmind-blue hover:underline">
-                            <x-icon name="document-text" class="h-4 w-4" />
-                            Cetak Invoice
-                        </a>
-                    @endif
+                {{-- Aksi sekunder: cetak invoice/kwitansi & riwayat pembayaran --}}
+                @php
+                    $validPayments = $paymentHistories->where('status', 'valid')->values();
+                    // Satu kwitansi: tombolnya di samping Invoice. Lebih dari satu: per baris riwayat.
+                    $receiptPerRow = $validPayments->count() > 1;
+                @endphp
+                <div class="border-t border-slate-100 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="flex items-center gap-2 text-sm font-black text-slate-800">
+                            Riwayat Pembayaran
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-500">{{ $paymentHistories->count() }}</span>
+                        </p>
 
-                    <details>
-                        <summary class="cursor-pointer text-sm font-bold text-slate-700 hover:text-polmind-blue">
-                            Riwayat pembayaran ({{ $paymentHistories->count() }} transaksi)
-                        </summary>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if($isRegistration && $status !== 'cancelled')
+                                <a href="{{ route('camaba.print.invoice', $invoice) }}" target="_blank" rel="noopener" class="{{ $printButtonClass }}">
+                                    <x-icon name="printer" class="h-4 w-4" />
+                                    Invoice
+                                </a>
+                            @endif
 
-                        @if($paymentHistories->isEmpty())
-                            <p class="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Belum ada pembayaran untuk {{ $isRegistration ? 'invoice' : 'komponen' }} ini.</p>
-                        @else
-                            <ul class="mt-3 space-y-2">
-                                @foreach($paymentHistories as $payment)
-                                    @php
-                                        $historyStatus = $payment->status ?? 'waiting_verification';
-                                    @endphp
-                                    <li class="rounded-2xl border border-slate-200 p-4">
-                                        <div class="flex flex-wrap items-start justify-between gap-3">
-                                            <div class="min-w-0">
-                                                <p class="font-black {{ $historyStatus === 'rejected' ? 'text-red-600' : 'text-slate-900' }}">{{ $rupiah($payment->amount) }}</p>
-                                                @if($payment->allocations->count() > 1)
-                                                    <p class="mt-0.5 text-xs text-slate-600">{{ $payment->allocations->map(fn ($allocation) => ($allocation->feeComponent?->name ?? $allocation->name) . ' ' . $rupiah($allocation->amount))->implode(' + ') }}</p>
-                                                @endif
-                                                <p class="mt-0.5 text-xs text-slate-500">
-                                                    {{ $payment->transfer_date?->translatedFormat('d/m/Y') ?? '-' }}
-                                                    · {{ $payment->sender_name ?? '-' }} ({{ $payment->sender_bank ?? '-' }})
-                                                    @if($payment->paymentMethod) · ke {{ $payment->paymentMethod->label }} @endif
-                                                </p>
-                                                <p class="mt-0.5 text-xs text-slate-400">{{ $payment->payment_number }}</p>
-                                            </div>
+                            @if($validPayments->count() === 1)
+                                <a href="{{ route('camaba.print.receipt', $validPayments->first()) }}" target="_blank" rel="noopener" class="{{ $printButtonClass }}">
+                                    <x-icon name="printer" class="h-4 w-4" />
+                                    Kwitansi
+                                </a>
+                            @endif
+                        </div>
+                    </div>
 
+                    @if($paymentHistories->isEmpty())
+                        <p class="mt-2 text-xs text-slate-500">
+                            {{ $invoice->isWaived() ? 'Tidak ada transaksi, formulir ini gratis.' : 'Belum ada transaksi untuk ' . ($isRegistration ? 'tagihan' : 'komponen') . ' ini.' }}
+                        </p>
+                    @else
+                        <ul class="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+                            @foreach($paymentHistories as $payment)
+                                @php
+                                    $historyStatus = $payment->status ?? 'waiting_verification';
+                                @endphp
+                                <li class="px-4 py-3">
+                                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div class="min-w-0">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <span class="rounded-full px-2.5 py-0.5 text-xs font-black {{ $badgeClass($historyStatus) }}">
+                                                <span class="font-black {{ $historyStatus === 'rejected' ? 'text-red-600' : 'text-slate-900' }}">{{ $rupiah($payment->amount) }}</span>
+                                                <span class="rounded-full px-2 py-0.5 text-[11px] font-black {{ $badgeClass($historyStatus) }}">
                                                     {{ $paymentStatusLabels[$historyStatus] ?? str_replace('_', ' ', ucfirst($historyStatus)) }}
                                                 </span>
+                                            </div>
+                                            @if($payment->allocations->count() > 1)
+                                                <p class="mt-1 text-xs text-slate-600">{{ $payment->allocations->map(fn ($allocation) => ($allocation->feeComponent?->name ?? $allocation->name) . ' ' . $rupiah($allocation->amount))->implode(' + ') }}</p>
+                                            @endif
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                {{ $payment->transfer_date?->translatedFormat('d M Y') ?? '-' }}
+                                                · {{ $payment->sender_name ?? '-' }}{{ $payment->sender_bank ? ' (' . $payment->sender_bank . ')' : '' }}
+                                                @if($payment->paymentMethod) · ke {{ $payment->paymentMethod->label }} @endif
+                                            </p>
+                                            <p class="mt-0.5 text-[11px] text-slate-400">{{ $payment->payment_number }}</p>
+                                        </div>
 
-                                                @if($historyStatus === 'valid')
-                                                    <a href="{{ route('camaba.print.receipt', $payment) }}" target="_blank" rel="noopener"
-                                                       class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-black text-green-700 hover:bg-green-200">
-                                                        Cetak Kwitansi
-                                                    </a>
-                                                @endif
-
+                                        @if($payment->proof_file_path || ($receiptPerRow && $historyStatus === 'valid'))
+                                            <div class="flex shrink-0 flex-wrap items-center gap-2">
                                                 @if($payment->proof_file_path)
                                                     <a href="{{ route('camaba.payments.proof', $payment) }}"
                                                        @click.prevent="$store.preview.show($el.href, @js(basename($payment->proof_file_path)))"
-                                                       class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-black text-polmind-blue hover:bg-blue-200">
-                                                        Lihat Bukti
+                                                       class="{{ $printButtonClass }}">
+                                                        <x-icon name="eye" class="h-4 w-4" />
+                                                        Bukti
+                                                    </a>
+                                                @endif
+
+                                                @if($receiptPerRow && $historyStatus === 'valid')
+                                                    <a href="{{ route('camaba.print.receipt', $payment) }}" target="_blank" rel="noopener" class="{{ $printButtonClass }}">
+                                                        <x-icon name="printer" class="h-4 w-4" />
+                                                        Kwitansi
                                                     </a>
                                                 @endif
                                             </div>
-                                        </div>
-
-                                        @if($payment->admin_note)
-                                            <p class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
-                                                <b>Catatan admin:</b> {{ $payment->admin_note }}
-                                            </p>
                                         @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    </details>
+                                    </div>
+
+                                    @if($payment->admin_note)
+                                        <p class="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
+                                            <b>Catatan admin:</b> {{ $payment->admin_note }}
+                                        </p>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </div>
         </details>

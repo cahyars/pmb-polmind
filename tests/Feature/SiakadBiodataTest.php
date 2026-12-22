@@ -437,6 +437,30 @@ class SiakadBiodataTest extends TestCase
             ->assertSee('Berkas sudah diterima admin dan tidak dapat diubah');
     }
 
+    public function test_sidebar_marks_documents_menu_when_required_documents_complete(): void
+    {
+        $applicant = $this->registeredApplicant();
+        $marker = '<span class="sr-only">Lengkap</span>';
+
+        $this->actingAs($applicant, 'applicant')
+            ->get('/camaba/dashboard')
+            ->assertDontSee($marker, false);
+
+        foreach (DocumentType::where('is_active', true)->where('is_required', true)->get() as $type) {
+            ApplicantDocument::create([
+                'applicant_id' => $applicant->id,
+                'document_type_id' => $type->id,
+                'file_name' => $type->code . '.pdf',
+                'file_path' => 'documents/' . $type->code . '.pdf',
+                'status' => 'menunggu_verifikasi',
+            ]);
+        }
+
+        $this->actingAs($applicant, 'applicant')
+            ->get('/camaba/dashboard')
+            ->assertSee($marker, false);
+    }
+
     public function test_uploaded_documents_are_private(): void
     {
         Storage::fake('local');
