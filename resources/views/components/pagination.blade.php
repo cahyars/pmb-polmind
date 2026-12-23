@@ -1,4 +1,5 @@
-{{-- Pagination daftar admin + pilihan jumlah data per halaman (?per_page=, diingat per halaman oleh Controller::perPage). --}}
+{{-- Pagination daftar admin + pilihan jumlah data per halaman (?per_page=, diingat per halaman oleh Controller::perPage).
+     Di atribut on*, nama URL terbaca sebagai document.URL (string), jadi constructor-nya wajib ditulis window.URL. --}}
 @props(['paginator'])
 
 @php
@@ -10,7 +11,7 @@
         <label class="flex shrink-0 items-center gap-2 text-sm text-slate-600">
             Tampilkan
             <select aria-label="Jumlah data per halaman"
-                    onchange="const url = new URL(window.location.href); url.searchParams.set('per_page', this.value); url.searchParams.delete('page'); window.location = url;"
+                    onchange="const url = new window.URL(window.location.href); url.searchParams.set('per_page', this.value); url.searchParams.delete('page'); window.location = url;"
                     class="rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm font-semibold text-slate-700 outline-none focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
                 @foreach($options as $option)
                     <option value="{{ $option }}" @selected($paginator->perPage() === $option)>{{ $option }}</option>
