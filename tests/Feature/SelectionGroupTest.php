@@ -73,7 +73,7 @@ class SelectionGroupTest extends TestCase
     {
         $chair = User::factory()->selectionChair()->create();
 
-        $this->actingAs($chair, 'web')->get(route('admin.dashboard'))->assertRedirect(route('admin.spmb.groups.index'));
+        $this->actingAs($chair, 'web')->get(route('admin.dashboard'))->assertRedirect(route('admin.spmb.dashboard'));
         $this->actingAs($chair, 'web')->get(route('admin.applicants.index'))->assertForbidden();
         $this->actingAs($chair, 'web')->get(route('admin.payments.index'))->assertForbidden();
         $this->actingAs($chair, 'web')->get(route('admin.master-data.show', 'gelombang'))->assertForbidden();

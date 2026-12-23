@@ -27,11 +27,7 @@ class SelectionController extends Controller
     ];
 
     /** Keputusan rapat pleno => status seleksi camaba. */
-    private const PLENO_DECISIONS = [
-        'lolos' => 'diterima',
-        'cadangan' => 'cadangan',
-        'tidak_lolos' => 'ditolak',
-    ];
+    private const PLENO_DECISIONS = Selection::PLENO_RESULTS;
 
     private const NOT_READY_MESSAGE = 'Camaba belum siap diseleksi. Pastikan pembayaran pendaftaran sudah valid.';
 

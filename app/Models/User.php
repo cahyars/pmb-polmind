@@ -308,7 +308,7 @@ class User extends Authenticatable
                 'title' => 'SIM Seleksi Penerimaan Mahasiswa Baru',
                 'subtitle' => 'SPMB & Seleksi',
                 'description' => 'Manajemen jadwal tes seleksi, pembagian kelompok, penomoran peserta, cetak dokumen ujian, dan penetapan hasil.',
-                'url' => route('admin.spmb.groups.index', ['module' => 'spmb']),
+                'url' => route('admin.spmb.dashboard', ['module' => 'spmb']),
                 'icon' => 'academic-cap',
                 'color' => 'indigo',
             ];

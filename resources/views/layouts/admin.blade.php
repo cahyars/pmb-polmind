@@ -393,8 +393,8 @@
                 {{-- B. Menu Modul 2: SPMB & Seleksi (Admin & Ketua SPMB)              --}}
                 {{-- ----------------------------------------------------------------- --}}
                 @elseif($activeModule === 'spmb')
-                    <a href="{{ route('admin.spmb.groups.index') }}"
-                       class="px-3.5 py-3 border-b-2 transition {{ request()->routeIs('admin.spmb.groups.index') ? 'border-white text-white font-bold' : 'border-transparent text-blue-100 hover:text-white hover:border-blue-300' }}">
+                    <a href="{{ route('admin.spmb.dashboard') }}"
+                       class="px-3.5 py-3 border-b-2 transition {{ request()->routeIs('admin.spmb.dashboard') ? 'border-white text-white font-bold' : 'border-transparent text-blue-100 hover:text-white hover:border-blue-300' }}">
                         Dashboard Seleksi
                     </a>
 
@@ -749,9 +749,13 @@
                             </a>
 
                         @elseif($activeModule === 'spmb')
+                            <a href="{{ route('admin.spmb.dashboard') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->routeIs('admin.spmb.dashboard') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
+                                <x-icon name="dashboard" class="h-4 w-4" />
+                                <span>Dashboard Seleksi</span>
+                            </a>
                             <a href="{{ route('admin.spmb.groups.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->routeIs('admin.spmb.groups.index') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
                                 <x-icon name="cap" class="h-4 w-4" />
-                                <span>Kelompok & Dashboard Tes</span>
+                                <span>Kelompok Tes</span>
                             </a>
                             <a href="{{ route('admin.spmb.schedules.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition {{ request()->is('admin/seleksi/jadwal*') ? 'bg-blue-50 text-polmind-blue' : 'text-slate-700 hover:bg-slate-50' }}">
                                 <x-icon name="calendar" class="h-4 w-4" />
@@ -1003,6 +1007,12 @@
             </a>
 
         @elseif($activeModule === 'spmb')
+            <a href="{{ route('admin.spmb.dashboard') }}"
+               class="flex flex-col items-center justify-center flex-1 py-1 text-center transition {{ request()->routeIs('admin.spmb.dashboard') ? 'text-polmind-blue font-bold' : 'text-slate-400 hover:text-slate-700' }}">
+                <x-icon name="dashboard" class="h-5 w-5 mb-0.5" />
+                <span class="text-[10px] leading-tight">Dashboard</span>
+            </a>
+
             <a href="{{ route('admin.spmb.groups.index') }}"
                class="flex flex-col items-center justify-center flex-1 py-1 text-center transition {{ request()->routeIs('admin.spmb.groups.index') ? 'text-polmind-blue font-bold' : 'text-slate-400 hover:text-slate-700' }}">
                 <x-icon name="cap" class="h-5 w-5 mb-0.5" />

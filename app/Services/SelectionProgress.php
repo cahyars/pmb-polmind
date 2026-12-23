@@ -77,6 +77,17 @@ class SelectionProgress
         return $applicants->mapWithKeys(fn (Applicant $applicant) => [$applicant->id => $this->for($applicant)]);
     }
 
+    /**
+     * Tes wajib camaba beserta statusnya: id komponen => sudah ada hasil.
+     *
+     * @return Collection<int, bool>
+     */
+    public function componentResults(Applicant $applicant): Collection
+    {
+        return $this->requiredComponents($applicant)
+            ->mapWithKeys(fn (SelectionComponent $component) => [$component->id => $this->hasResult($applicant, $component)]);
+    }
+
     public function hasAnyResult(Applicant $applicant): bool
     {
         return ($applicant->selection?->scores ?? collect())->contains(fn (SelectionScore $score) => $score->hasResult())

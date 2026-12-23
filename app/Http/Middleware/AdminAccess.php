@@ -63,7 +63,7 @@ class AdminAccess
     private function homeFor(User $user): string
     {
         return match (true) {
-            $user->isExclusively('ketua_spmb') => route('admin.spmb.groups.index'),
+            $user->isExclusively('ketua_spmb') => route('admin.spmb.dashboard'),
             $user->isExclusively('pic_spmb') => route('admin.pic.index'),
             $user->isExclusively('keuangan') => route('admin.keuangan.dashboard'),
             default => route('admin.portal'),

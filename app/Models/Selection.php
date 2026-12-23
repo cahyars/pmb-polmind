@@ -38,6 +38,13 @@ class Selection extends Model
         'tidak_lolos' => 'Tidak Lolos',
     ];
 
+    /** Keputusan pleno => status camaba di Penetapan Hasil. */
+    public const PLENO_RESULTS = [
+        'lolos' => 'diterima',
+        'cadangan' => 'cadangan',
+        'tidak_lolos' => 'ditolak',
+    ];
+
     public function applicant()
     {
         return $this->belongsTo(Applicant::class);

@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DocumentVerificationController;
 use App\Http\Controllers\Admin\PaymentMethodController;
 use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\SelectionController;
+use App\Http\Controllers\Admin\SelectionDashboardController;
 use App\Http\Controllers\Admin\SelectionGroupController;
 use App\Http\Controllers\Admin\SelectionPrintController;
 use App\Http\Controllers\Admin\ReRegistrationController;
@@ -235,6 +236,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
     Route::prefix('seleksi')->name('spmb.')->group(function () {
         // Jadwal, PIC, dan tanggal pengumuman/daftar ulang: Admin PMB dan Ketua SPMB (bukan operator).
         Route::middleware(AdminAccess::class . ':spmb')->group(function () {
+            // Dashboard Seleksi: ringkasan alur peserta, jadwal, penilaian, dan hasil pleno per gelombang.
+            Route::get('/', [SelectionDashboardController::class, 'index'])->name('dashboard');
+
             Route::get('/jadwal', [SelectionScheduleController::class, 'index'])->name('schedules.index');
             Route::post('/jadwal', [SelectionScheduleController::class, 'storeSchedule'])->name('schedules.store');
             Route::put('/jadwal/{selectionSchedule}', [SelectionScheduleController::class, 'updateSchedule'])->name('schedules.update');
