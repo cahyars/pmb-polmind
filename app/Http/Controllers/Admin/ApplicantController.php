@@ -191,6 +191,7 @@ class ApplicantController extends Controller
             'loginInfoText' => $loginPin ? LoginInfoMessage::text($applicant, $loginPin) : null,
             'registrationPaths' => $registrationPaths,
             'classTypes' => $classTypes,
+            'studyPrograms' => StudyProgram::where('is_active', true)->orderBy('code')->get(),
             // Riwayat (Log Aktivitas camaba ini) hanya untuk Admin PMB.
             'activityLogs' => $request->user('web')?->isAdmin()
                 ? ActivityLog::where('applicant_id', $applicant->id)->latest('id')->limit(200)->get()
@@ -409,6 +410,74 @@ class ApplicantController extends Controller
         }
 
         return back()->with('success', $message);
+    }
+
+    /**
+     * Ubah prodi pilihan 1 dan 2 atas permintaan camaba. Aturan kuncinya sama dengan langkah Prodi
+     * di portal camaba; setelah terkunci, prodi tempat diterima diatur lewat Sidang Pleno.
+     */
+    public function changeProgram(Request $request, string $registration_number)
+    {
+        $applicant = Applicant::with(['selection', 'studyProgram', 'secondStudyProgram'])
+            ->where('registration_number', $registration_number)
+            ->firstOrFail();
+
+        if ($applicant->programLocked()) {
+            return back()->withErrors('Prodi pilihan tidak dapat diubah karena hasil seleksi atau keputusan Sidang Pleno sudah ada. Atur prodi tempat camaba diterima lewat Sidang Pleno.');
+        }
+
+        $activeProgram = Rule::exists('study_programs', 'id')->where('is_active', true);
+
+        $validated = $request->validate([
+            'study_program_id' => ['required', 'integer', $activeProgram],
+            'second_study_program_id' => ['nullable', 'integer', 'different:study_program_id', $activeProgram],
+            'program_note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'study_program_id.required' => 'Pilih prodi pilihan pertama.',
+            'study_program_id.exists' => 'Prodi pilihan pertama tidak valid atau tidak aktif.',
+            'second_study_program_id.exists' => 'Prodi pilihan kedua tidak valid atau tidak aktif.',
+            'second_study_program_id.different' => 'Pilihan prodi kedua harus berbeda dengan pilihan pertama.',
+        ]);
+
+        $firstId = (int) $validated['study_program_id'];
+        $secondId = filled($validated['second_study_program_id'] ?? null) ? (int) $validated['second_study_program_id'] : null;
+
+        if ($firstId === (int) $applicant->study_program_id && $secondId === ($applicant->second_study_program_id ? (int) $applicant->second_study_program_id : null)) {
+            return back()->with('info', 'Tidak ada perubahan prodi yang dipilih.');
+        }
+
+        $label = fn (?StudyProgram $program) => $program?->code ?? '-';
+        $oldFirst = $label($applicant->studyProgram);
+        $oldSecond = $label($applicant->secondStudyProgram);
+
+        DB::transaction(function () use ($applicant, $firstId, $secondId, $label, $oldFirst, $oldSecond, $validated) {
+            $applicant->update([
+                'study_program_id' => $firstId,
+                'second_study_program_id' => $secondId,
+            ]);
+
+            $applicant->load(['studyProgram', 'secondStudyProgram']);
+
+            $noteText = 'Ubah prodi oleh ' . $this->actorName()
+                . ' (Pilihan 1: ' . $oldFirst . ' -> ' . $label($applicant->studyProgram)
+                . ', Pilihan 2: ' . $oldSecond . ' -> ' . $label($applicant->secondStudyProgram) . ').';
+
+            if (! empty($validated['program_note'])) {
+                $noteText .= ' Alasan: ' . $validated['program_note'];
+            }
+
+            FollowUp::create([
+                'applicant_id' => $applicant->id,
+                'status' => 'sudah_dihubungi',
+                'priority' => 'sedang',
+                'contact_method' => 'direct',
+                'contacted_at' => now(),
+                'note' => $noteText,
+                'officer_name' => $this->actorName(),
+            ]);
+        });
+
+        return back()->with('success', 'Prodi pilihan ' . $applicant->full_name . ' berhasil diperbarui.');
     }
 
     private function rupiah(float $amount): string

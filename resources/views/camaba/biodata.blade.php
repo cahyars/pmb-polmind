@@ -256,7 +256,7 @@
                 @if($step === 'prodi')
                     @if($programLocked)
                         <div class="mt-6 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm font-semibold text-yellow-800">
-                            Pilihan program studi sudah dikunci karena hasil seleksi telah diputuskan.
+                            Pilihan program studi sudah dikunci karena seleksi Anda sudah diproses. Hubungi panitia PMB jika perlu mengubahnya.
                         </div>
                     @endif
 

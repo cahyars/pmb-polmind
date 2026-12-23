@@ -58,7 +58,7 @@ class BiodataController extends Controller
             'provinces' => RefRegion::where('level', RefRegion::LEVEL_PROVINCE)->orderBy('name')->get(['id', 'name']),
             'addressRegion' => RefRegion::chainFor(old('region_id', $applicant->address?->region_id)),
             'schoolRegion' => RefRegion::chainFor(old('school_region_id', $applicant->education?->school_region_id)),
-            'programLocked' => $this->programLocked($applicant),
+            'programLocked' => $applicant->programLocked(),
             'classLocked' => RegistrationNumber::isFinal($applicant->registration_number),
             'schoolTypes' => ApplicantEducation::SCHOOL_TYPES,
         ]);
@@ -115,8 +115,8 @@ class BiodataController extends Controller
 
     private function saveProgram(Request $request, Applicant $applicant): ?string
     {
-        if ($this->programLocked($applicant)) {
-            return 'Pilihan program studi sudah dikunci karena hasil seleksi telah diputuskan.';
+        if ($applicant->programLocked()) {
+            return 'Pilihan program studi sudah dikunci karena seleksi Anda sudah diproses. Hubungi panitia PMB jika perlu mengubahnya.';
         }
 
         $classLocked = RegistrationNumber::isFinal($applicant->registration_number);
@@ -196,13 +196,5 @@ class BiodataController extends Controller
     private function blankToNull($value)
     {
         return ApplicantBiodata::blankToNull($value);
-    }
-
-    /**
-     * Pilihan prodi dikunci setelah hasil seleksi diputuskan.
-     */
-    private function programLocked(Applicant $applicant): bool
-    {
-        return ! in_array($applicant->selection_status, [null, '', 'belum_diseleksi'], true);
     }
 }

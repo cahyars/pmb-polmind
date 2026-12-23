@@ -98,6 +98,7 @@
          sub: 'pelengkap',
          waiver: @js($errors->has('waiver_reason')),
          movePath: @js($errors->has('registration_path') || $errors->has('class_type_id')),
+         changeProgram: @js($errors->hasAny(['study_program_id', 'second_study_program_id', 'program_note'])),
          key: @js('pmb.admin.applicant-tab.' . $rn),
          init() {
              let saved = location.hash.slice(1);
@@ -117,6 +118,12 @@
     @if(session('success'))
         <div class="rounded-lg border border-green-200 bg-green-50 px-5 py-4 text-sm font-semibold text-green-700">
             {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('info'))
+        <div class="rounded-lg border border-blue-200 bg-blue-50 px-5 py-4 text-sm font-semibold text-polmind-blue">
+            {{ session('info') }}
         </div>
     @endif
 
@@ -204,6 +211,11 @@
                             class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition shadow-2xs">
                         <x-icon name="arrows-right-left" class="h-3.5 w-3.5" stroke-width="2" />
                         Pindah Jalur
+                    </button>
+                    <button type="button" @click="changeProgram = true"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 hover:bg-sky-100 transition shadow-2xs">
+                        <x-icon name="cap" class="h-3.5 w-3.5" stroke-width="2" />
+                        Ubah Prodi
                     </button>
                     <a href="{{ route('admin.applicants.edit', $rn) }}"
                        class="inline-flex items-center gap-1.5 rounded-lg bg-polmind-yellow px-3 py-2 text-xs font-bold text-polmind-blue-dark hover:brightness-95">
@@ -911,6 +923,127 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- Modal Ubah Prodi Pilihan --}}
+    @php($programLocked = $applicant->programLocked())
+    <div x-show="changeProgram" x-cloak
+         @keydown.escape.window="changeProgram = false"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div @click.outside="changeProgram = false"
+             class="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-100 bg-white p-6 shadow-2xl"
+             role="dialog" aria-modal="true" aria-labelledby="change_program_title">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700 shadow-2xs">
+                        <x-icon name="cap" class="h-5 w-5" stroke-width="2" />
+                    </div>
+                    <div>
+                        <h2 id="change_program_title" class="text-base font-bold text-slate-900">Ubah Prodi Pilihan</h2>
+                        <p class="text-xs text-slate-500">Ganti prodi pilihan 1 dan 2 sesuai permintaan camaba.</p>
+                    </div>
+                </div>
+                <button type="button" @click="changeProgram = false" aria-label="Tutup"
+                        class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">
+                    <x-icon name="close" class="h-5 w-5" stroke-width="2" />
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-xs">
+                <div class="flex items-center justify-between gap-3 text-slate-600">
+                    <span>Pilihan 1 Saat Ini:</span>
+                    <span class="text-right font-bold text-slate-700">{{ $applicant->studyProgram ? $applicant->studyProgram->degree . ' ' . $applicant->studyProgram->name : '-' }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 text-slate-600">
+                    <span>Pilihan 2 Saat Ini:</span>
+                    <span class="text-right font-bold text-slate-700">{{ $applicant->secondStudyProgram ? $applicant->secondStudyProgram->degree . ' ' . $applicant->secondStudyProgram->name : '-' }}</span>
+                </div>
+            </div>
+
+            @if($programLocked)
+                <div class="mt-4 flex items-start gap-2.5 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-xs leading-relaxed text-yellow-800">
+                    <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0" stroke-width="2" />
+                    <p>
+                        Prodi pilihan sudah dikunci karena hasil seleksi atau keputusan Sidang Pleno sudah ada.
+                        Prodi tempat camaba diterima diatur lewat Sidang Pleno, lalu disinkronkan di menu Seleksi.
+                    </p>
+                </div>
+
+                <div class="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                    <button type="button" @click="changeProgram = false"
+                            class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                        Tutup
+                    </button>
+                </div>
+            @else
+                <form action="{{ route('admin.applicants.change-program', $rn) }}"
+                      method="POST"
+                      class="mt-4 space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <label for="change_study_program_id" class="mb-1.5 block text-xs font-bold text-slate-700">
+                            Prodi Pilihan Pertama <span class="text-red-500">*</span>
+                        </label>
+                        <select id="change_study_program_id" name="study_program_id" required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs outline-none transition focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
+                            <option value="">Pilih program studi</option>
+                            @foreach($studyPrograms as $program)
+                                <option value="{{ $program->id }}" @selected((string) old('study_program_id', $applicant->study_program_id) === (string) $program->id)>
+                                    {{ $program->degree }} {{ $program->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="change_second_study_program_id" class="mb-1.5 block text-xs font-bold text-slate-700">
+                            Prodi Pilihan Kedua <span class="font-normal text-slate-400">(Opsional)</span>
+                        </label>
+                        <select id="change_second_study_program_id" name="second_study_program_id"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs outline-none transition focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
+                            <option value="">Tidak memilih</option>
+                            @foreach($studyPrograms as $program)
+                                <option value="{{ $program->id }}" @selected((string) old('second_study_program_id', $applicant->second_study_program_id) === (string) $program->id)>
+                                    {{ $program->degree }} {{ $program->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="change_program_note" class="mb-1.5 block text-xs font-bold text-slate-700">
+                            Alasan / Catatan <span class="font-normal text-slate-400">(Opsional)</span>
+                        </label>
+                        <textarea id="change_program_note"
+                                  name="program_note"
+                                  rows="2"
+                                  maxlength="500"
+                                  placeholder="Contoh: Permintaan camaba lewat WhatsApp, pilihan 1 dan 2 ditukar"
+                                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs outline-none transition focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">{{ old('program_note') }}</textarea>
+                    </div>
+
+                    <div class="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-[11px] text-blue-900">
+                        <x-icon name="information-circle" class="mt-0.5 h-4 w-4 shrink-0 text-polmind-blue" stroke-width="2" />
+                        <p class="leading-relaxed">
+                            Nomor pendaftar, jalur, dan kelas tidak berubah. Prodi bisa diubah selama hasil seleksi dan keputusan Sidang Pleno belum ada.
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-2">
+                        <button type="button" @click="changeProgram = false"
+                                class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                            Batal
+                        </button>
+                        <button type="submit"
+                                class="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-sky-700">
+                            Simpan Prodi
+                        </button>
+                    </div>
+                </form>
+            @endif
         </div>
     </div>
 </div>

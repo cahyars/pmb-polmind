@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AdmissionWave;
 use App\Models\Applicant;
 use App\Models\RefOption;
+use App\Models\Selection;
 use App\Models\StudyProgram;
 use App\Models\User;
 use Database\Seeders\PmbMasterSeeder;
@@ -212,5 +213,114 @@ class AdminApplicantTest extends TestCase
             'applicant_id' => $app->id,
             'officer_name' => $admin->name,
         ]);
+    }
+
+    public function test_admin_can_change_study_program_choices_from_applicant_detail(): void
+    {
+        $admin = User::factory()->create();
+        $trpl = StudyProgram::where('code', 'TRPL')->value('id');
+        $trm = StudyProgram::where('code', 'TRM')->value('id');
+        $bd = StudyProgram::where('code', 'BD')->value('id');
+
+        $app = $this->registerApplicant(['email' => 'prodi@example.com']);
+        $registrationNumber = $app->registration_number;
+
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.applicants.show', $registrationNumber))
+            ->assertOk()
+            ->assertSee('Ubah Prodi')
+            ->assertSee('Simpan Prodi')
+            ->assertSee(route('admin.applicants.change-program', $registrationNumber), false);
+
+        // Pilihan kedua tidak boleh sama dengan pilihan pertama.
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $registrationNumber), [
+                'study_program_id' => $bd,
+                'second_study_program_id' => $bd,
+            ])
+            ->assertSessionHasErrors('second_study_program_id');
+
+        $this->assertSame($trpl, $app->refresh()->study_program_id);
+
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $registrationNumber), [
+                'study_program_id' => $bd,
+                'second_study_program_id' => $trm,
+                'program_note' => 'Camaba minta pindah lewat WhatsApp',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $app->refresh();
+
+        $this->assertSame($bd, $app->study_program_id);
+        $this->assertSame($trm, $app->second_study_program_id);
+        $this->assertSame($registrationNumber, $app->registration_number);
+        $this->assertDatabaseHas('follow_ups', [
+            'applicant_id' => $app->id,
+            'officer_name' => $admin->name,
+            'note' => 'Ubah prodi oleh ' . $admin->name . ' (Pilihan 1: TRPL -> BD, Pilihan 2: - -> TRM). Alasan: Camaba minta pindah lewat WhatsApp',
+        ]);
+
+        // Pilihan kedua boleh dikosongkan; tanpa perubahan cukup diberi info.
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $registrationNumber), ['study_program_id' => $bd, 'second_study_program_id' => ''])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($app->refresh()->second_study_program_id);
+
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $registrationNumber), ['study_program_id' => $bd])
+            ->assertSessionHas('info', 'Tidak ada perubahan prodi yang dipilih.');
+    }
+
+    public function test_study_program_choices_lock_after_pleno_or_selection_decision(): void
+    {
+        $admin = User::factory()->create();
+        $trpl = StudyProgram::where('code', 'TRPL')->value('id');
+        $bd = StudyProgram::where('code', 'BD')->value('id');
+
+        $app = $this->registerApplicant(['email' => 'kunci@example.com']);
+        $app->update(['payment_status' => 'valid']);
+
+        // Pleno sudah mencatat keputusan: sinkron pleno akan memakai prodi pilihan pleno.
+        $selection = Selection::create(['applicant_id' => $app->id, 'pleno_status' => 'lolos', 'pleno_study_program_id' => $trpl]);
+
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.applicants.show', $app->registration_number))
+            ->assertOk()
+            ->assertSee('Prodi pilihan sudah dikunci')
+            ->assertDontSee(route('admin.applicants.change-program', $app->registration_number), false);
+
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $app->registration_number), ['study_program_id' => $bd])
+            ->assertSessionHasErrors();
+
+        $this->assertSame($trpl, $app->refresh()->study_program_id);
+
+        // Portal camaba memakai aturan kunci yang sama.
+        $this->actingAs($app, 'applicant')
+            ->put('/camaba/biodata', ['step' => 'prodi', 'study_program_id' => $bd])
+            ->assertSessionHas('success', 'Pilihan program studi sudah dikunci karena seleksi Anda sudah diproses. Hubungi panitia PMB jika perlu mengubahnya.');
+
+        $this->assertSame($trpl, $app->refresh()->study_program_id);
+
+        // Pleno di-reset dan hasil seleksi belum ada: boleh diubah lagi.
+        $selection->update(['pleno_status' => null, 'pleno_study_program_id' => null]);
+
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $app->registration_number), ['study_program_id' => $bd])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($bd, $app->refresh()->study_program_id);
+
+        // Hasil seleksi sudah diputuskan.
+        $app->update(['selection_status' => 'diterima', 'accepted_study_program_id' => $bd]);
+
+        $this->actingAs($admin, 'web')
+            ->patch(route('admin.applicants.change-program', $app->registration_number), ['study_program_id' => $trpl])
+            ->assertSessionHasErrors();
+
+        $this->assertSame($bd, $app->refresh()->study_program_id);
     }
 }

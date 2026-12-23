@@ -195,6 +195,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', AdminAccess::cla
     Route::post('/applicants/{registration_number}/login-info', [ApplicantController::class, 'sendLoginInfo'])->name('applicants.login-info');
     Route::patch('/applicants/{registration_number}/waive-registration-fee', [ApplicantController::class, 'waiveRegistrationFee'])->name('applicants.waive-registration-fee');
     Route::patch('/applicants/{registration_number}/move-path', [ApplicantController::class, 'movePath'])->name('applicants.move-path');
+    Route::patch('/applicants/{registration_number}/change-program', [ApplicantController::class, 'changeProgram'])->name('applicants.change-program');
 
     Route::get('/documents', [DocumentVerificationController::class, 'index'])->name('documents.index');
     Route::get('/documents/{document}/file', [AdminFileController::class, 'document'])->name('documents.file');

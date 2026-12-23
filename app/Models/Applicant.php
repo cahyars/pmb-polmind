@@ -217,6 +217,16 @@ class Applicant extends Authenticatable
     }
 
     /**
+     * Prodi pilihan 1 dan 2 dikunci setelah hasil seleksi diputuskan, juga setelah Sidang Pleno
+     * mencatat keputusan: sinkron pleno memakai prodi yang dipilih pleno, bukan pilihan terbaru.
+     */
+    public function programLocked(): bool
+    {
+        return ! in_array($this->selection_status, [null, '', 'belum_diseleksi'], true)
+            || filled($this->selection?->pleno_status);
+    }
+
+    /**
      * Prodi yang dijalani camaba: prodi tempat diterima, atau pilihan pertama selama belum diterima.
      * Dipakai untuk NIM, daftar ulang, dan sinkron SIAKAD.
      */
