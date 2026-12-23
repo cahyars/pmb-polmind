@@ -267,7 +267,7 @@
                 </div>
 
                 {{-- Cari nama, NIK, NISN, no. pendaftaran, HP, atau sekolah; filter lain yang sedang aktif ikut terbawa. --}}
-                <form action="{{ route('admin.applicants.index') }}#daftar-camaba" method="GET" role="search" class="flex sm:w-64">
+                <form action="{{ route('admin.applicants.index') }}" method="GET" role="search" class="flex sm:w-64">
                     @foreach(request()->except(['keyword', 'page']) as $name => $value)
                         @if(is_scalar($value) && filled($value))
                             <input type="hidden" name="{{ $name }}" value="{{ $value }}">

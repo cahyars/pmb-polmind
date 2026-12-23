@@ -7,7 +7,7 @@
 @endphp
 
 @if($paginator->total() > min($options))
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-center">
+    <div data-pagination class="flex flex-col gap-4 lg:flex-row lg:items-center">
         <label class="flex shrink-0 items-center gap-2 text-sm text-slate-600">
             Tampilkan
             <select aria-label="Jumlah data per halaman"
