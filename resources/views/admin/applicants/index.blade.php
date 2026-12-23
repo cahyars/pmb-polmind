@@ -117,7 +117,7 @@
                     Filter Data Camaba
                 </h2>
                 <p class="mt-2 text-sm leading-6 text-slate-600">
-                    Cari data pendaftar berdasarkan nama, NIK, NISN, nomor pendaftaran, atau sekolah asal.
+                    Saring data pendaftar berdasarkan gelombang, program studi, status, jalur, atau sumber informasi.
                 </p>
             </div>
 
@@ -140,18 +140,14 @@
             </div>
         </div>
 
-        <form action="{{ url('/admin/applicants') }}" method="GET" class="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-7">
+        <form action="{{ url('/admin/applicants') }}" method="GET" class="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-5">
             @if($summary)
                 <input type="hidden" name="summary" value="{{ $summary }}">
             @endif
-            <div class="xl:col-span-2">
-                <label class="text-sm font-semibold text-slate-700">Pencarian</label>
-                <input type="text"
-                       name="keyword"
-                       value="{{ request('keyword') }}"
-                       placeholder="Nama, NIK, NISN, No. Pendaftaran, atau Sekolah"
-                       class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
-            </div>
+            {{-- Kata kunci dari search bar di header tabel tetap terbawa saat filter diterapkan. --}}
+            @if(filled(request('keyword')))
+                <input type="hidden" name="keyword" value="{{ request('keyword') }}">
+            @endif
 
             <div>
                 <label class="text-sm font-semibold text-slate-700">Gelombang</label>
@@ -222,7 +218,7 @@
                 </select>
             </div>
 
-            <div class="flex items-end gap-3 xl:col-span-7">
+            <div class="flex items-end gap-3 xl:col-span-5">
                 <button type="submit"
                         class="rounded-lg bg-polmind-blue px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-900/20 transition hover:bg-polmind-blue-dark">
                     Terapkan Filter
@@ -250,7 +246,7 @@
                 </a>
             </div>
         @endif
-        <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 md:flex-row md:items-center">
+        <div class="flex flex-col justify-between gap-4 border-b border-slate-200 p-6 lg:flex-row lg:items-center">
             <div>
                 <h2 class="text-base font-semibold text-slate-900">
                     Daftar Calon Mahasiswa
@@ -260,13 +256,36 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2 text-xs font-semibold">
-                <span class="rounded-full bg-blue-100 px-3 py-1 text-polmind-blue">
-                    {{ $applicants->total() }} Data
-                </span>
-                <span class="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
-                    Real Database
-                </span>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div class="flex shrink-0 items-center gap-2 text-xs font-semibold">
+                    <span class="rounded-full bg-blue-100 px-3 py-1 text-polmind-blue">
+                        {{ $applicants->total() }} Data
+                    </span>
+                    <span class="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
+                        Real Database
+                    </span>
+                </div>
+
+                {{-- Cari nama, NIK, NISN, no. pendaftaran, HP, atau sekolah; filter lain yang sedang aktif ikut terbawa. --}}
+                <form action="{{ route('admin.applicants.index') }}#daftar-camaba" method="GET" role="search" class="flex sm:w-64">
+                    @foreach(request()->except(['keyword', 'page']) as $name => $value)
+                        @if(is_scalar($value) && filled($value))
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endif
+                    @endforeach
+                    <input type="search"
+                           name="keyword"
+                           value="{{ request('keyword') }}"
+                           placeholder="Cari camaba..."
+                           title="Nama, NIK, NISN, No. Pendaftaran, No. HP, atau Sekolah"
+                           aria-label="Cari camaba berdasarkan nama, NIK, NISN, nomor pendaftaran, nomor HP, atau sekolah"
+                           class="min-w-0 flex-1 rounded-l-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:z-10 focus:border-polmind-blue focus:ring-4 focus:ring-blue-100">
+                    <button type="submit"
+                            aria-label="Cari"
+                            class="-ml-px inline-flex shrink-0 items-center justify-center rounded-r-lg bg-polmind-blue px-3 text-white transition hover:bg-polmind-blue-dark">
+                        <x-icon name="search" class="h-4 w-4" stroke-width="2" />
+                    </button>
+                </form>
             </div>
         </div>
 
